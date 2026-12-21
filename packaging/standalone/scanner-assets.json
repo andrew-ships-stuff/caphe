@@ -37,7 +37,7 @@
       "id": "gosec",
       "version": "2.30.0",
       "license": "Apache-2.0",
-      "licenseURL": "https://github.com/securego/gosec/blob/v2.30.0/LICENSE",
+      "licenseURL": "https://github.com/securego/gosec/blob/v2.30.0/LICENSE.txt",
       "redistribution": "candidate",
       "requiredDataFiles": [],
       "runtimeRequirements": [
