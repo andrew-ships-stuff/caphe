@@ -9,6 +9,7 @@ LLAMA_VERSION="b12359"
 SYFT_VERSION="1.57.1"
 GRYPE_VERSION="0.121.3"
 GITLEAKS_VERSION="8.30.1"
+OPENGREP_VERSION="2.2.0"
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -133,6 +134,23 @@ install_gitleaks() {
   install_release_binary gitleaks gitleaks/gitleaks "$GITLEAKS_VERSION" "$asset" "$expected"
 }
 
+install_opengrep() {
+  local asset expected actual
+  case "$os-$arch" in
+    linux-amd64) asset="opengrep_linux_x86"; expected="c5c4eaa125fb86348107e90faedee4fb8dfcd69b02eede3d035a7dd798e73a74" ;;
+    linux-arm64) asset="opengrep_linux_aarch64"; expected="135a399a546e555f386dec49fd66ccd4a569245d0e304b0109974c98d97470ca" ;;
+    darwin-amd64) asset="opengrep_osx_x86"; expected="764387bef0eab6ce0ce211c4e7c515530a772c1bd08c28e6863963bbe77035fc" ;;
+    darwin-arm64) asset="opengrep_osx_arm64"; expected="d7883ca87e3f6370cf3c86719ac478c688bbc91a6a959b52ed513b4e55f26618" ;;
+    *) echo "no prebuilt opengrep for $os/$arch" >&2; return 2 ;;
+  esac
+  curl -fsSL "https://github.com/opengrep/opengrep/releases/download/v${OPENGREP_VERSION}/${asset}" -o "$tmp_dir/$asset"
+  actual=$(sha256_of "$tmp_dir/$asset")
+  [[ "$actual" == "$expected" ]] || { echo "checksum mismatch for $asset" >&2; return 1; }
+  install -m 0755 "$tmp_dir/$asset" "$BIN_DIR/opengrep"
+  "$BIN_DIR/opengrep" --version
+  echo "Installed opengrep $OPENGREP_VERSION to $BIN_DIR/opengrep"
+}
+
 IFS=',' read -r -a requested <<< "$TOOLS"
 for tool in "${requested[@]}"; do
   case "$tool" in
@@ -142,6 +160,7 @@ for tool in "${requested[@]}"; do
     syft) install_syft ;;
     grype) install_grype ;;
     gitleaks) install_gitleaks ;;
+    opengrep) install_opengrep ;;
     *) echo "unsupported managed tool: $tool" >&2; exit 2 ;;
   esac
 done
