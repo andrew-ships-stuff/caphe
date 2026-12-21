@@ -64,7 +64,7 @@ jobs:
             --base-sha "$CAPHE_BASE_SHA" --head-sha "$CAPHE_HEAD_SHA" \
             --max-comments 5 --json
       - name: Upload validated SARIF
-        uses: github/codeql-action/upload-sarif@89a39a4e59826350b863aa6b6252a07ad50cf83e # v4
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4
         with:
           sarif_file: ${{ runner.temp }}/caphe-pr.sarif
           category: caphe-pr
