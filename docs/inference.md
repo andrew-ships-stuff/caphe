@@ -10,6 +10,23 @@ Use `--ai-offline --ai-model-cache PATH` for an audit that must use existing wei
 
 Audit reviews use a bounded Go worker pool, deterministic job ordering, and round-robin selection across remediation groups. Defaults are 12 generation attempts, 4096 input tokens, 512 output tokens, and ten minutes including model preparation. The provider applies the actual chat template and tokenizes it before generation; oversized input is rejected. Bundle AI metadata reports reviewed and unreviewed findings and the number of groups covered by bounded dedup batches. Cross-batch AI comparisons are not exhaustive. Scanner evidence and deterministic grouping remain authoritative.
 
+## Prompt and schema sets
+
+Every model surface ships a fixed system prompt plus JSON schema pair with a strict validator: unknown fields and trailing content are rejected, every string and array is bounded, `confidence` must equal `hypothesis`, and cited evidence/group IDs must come from an allowlist (fabricated references fail validation).
+
+| Surface | Prompt version | Schema version |
+| --- | --- | --- |
+| Finding review | `explain-security-finding/v2` | `caphe.dev/inference/security-review/v1` |
+| Repository synthesis | `synthesize-repo-posture/v1` | `caphe.dev/inference/repo-synthesis/v1` |
+| Dedup suggestions | `suggest-dedup-merges/v1` | `caphe.dev/inference/dedup-suggestions/v1` |
+| Security invariant (`caphe ai analyze`) | `infer-security-invariant/v1` | `caphe.dev/inference/invariant/v1` |
+
+Validated responses are cached under a key derived from the model digest, prompt/schema versions, canonical context hash, and configuration hash.
+
+## Managed subprocess
+
+The managed `llama-server` starts on an ephemeral loopback port (your own server on :8080 never conflicts), with GPU layers disabled, a continuous-batching context sized per slot, and a restricted environment allowlist (`PATH`, `HOME`, user, temp/library paths, proxy variables) that strips `GITHUB_TOKEN` and other ambient secrets. Resolution order: explicit path, `CAPHE_LLAMA_SERVER`, the embedded native runtime (release binaries), the managed tools directory, then `PATH`.
+
 ```bash
 caphe hardware inspect --json
 caphe ai recommend --json
