@@ -2,7 +2,7 @@
 
 CAPHE_CACHE ?= $(if $(XDG_CACHE_HOME),$(XDG_CACHE_HOME),$(HOME)/.cache)/caphe
 CAPHE_BIN ?= $(CAPHE_CACHE)/bin
-TOOLS ?= poutine,actionlint,syft,grype,gitleaks,llama.cpp
+TOOLS ?= poutine,actionlint,opengrep,syft,grype,gitleaks,llama.cpp
 
 help:
 	@echo 'build/test'

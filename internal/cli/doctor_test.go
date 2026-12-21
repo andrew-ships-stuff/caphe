@@ -39,6 +39,17 @@ func TestDoctorSuggestionsOfferManagedFixAndDayOneAudit(t *testing.T) {
 	}
 }
 
+func TestOpengrepUsesManagedInstaller(t *testing.T) {
+	if got := managedScannerTools["scanner.opengrep"]; got != "opengrep" {
+		t.Fatalf("Opengrep installer = %q", got)
+	}
+	suggestions := doctorSuggestions([]adapters.ToolInfo{{ID: "scanner.opengrep", Error: "not found"}}, inferenceReport{RuntimeAvailable: true})
+	text := suggestionText(suggestions)
+	if !strings.Contains(text, "caphe doctor --fix") || strings.Contains(text, "open https://github.com/opengrep/opengrep/releases") {
+		t.Fatalf("unexpected Opengrep repair guidance: %s", text)
+	}
+}
+
 func TestManagedToolBinHonorsOverride(t *testing.T) {
 	t.Setenv("CAPHE_TOOL_BIN", "/tmp/caphe-tools")
 	if got := managedToolBin(); got != "/tmp/caphe-tools" {
