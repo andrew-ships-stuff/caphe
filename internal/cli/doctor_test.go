@@ -30,7 +30,7 @@ func TestDoctorSuggestionsOfferManagedFixAndDayOneAudit(t *testing.T) {
 		{ID: "scanner.gitleaks", Error: "not found"},
 		{ID: "scanner.opengrep", Available: true},
 	}
-	suggestions := doctorSuggestions(tools, inferenceReport{})
+	suggestions := doctorSuggestions(tools, inferenceReport{}, grypeDatabaseReport{})
 	text := suggestionText(suggestions)
 	for _, wanted := range []string{"caphe doctor --fix", "caphe audit .", "caphe findings list", "--ai-serve", dogfoodModelDigest} {
 		if !strings.Contains(text, wanted) {

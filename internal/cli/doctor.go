@@ -41,7 +41,7 @@ func (a *app) localAIStatus() (map[string]any, error) {
 	return map[string]any{"enabled": enabled, "provider": "llama.cpp", "available": runtimeErr == nil && modelErr == nil, "runtimeAvailable": runtimeErr == nil, "runtimeEmbedded": native.Available(), "runtimePath": path, "modelVerified": modelErr == nil, "model": dogfoodModelName, "modelDigest": dogfoodModelDigest, "managed": true, "loopbackOnly": true, "launchMode": "ephemeral-loopback-subprocess"}, nil
 }
 
-func doctorSuggestions(tools []adapters.ToolInfo, inferenceStatus inferenceReport) []doctorSuggestion {
+func doctorSuggestions(tools []adapters.ToolInfo, inferenceStatus inferenceReport, database grypeDatabaseReport) []doctorSuggestion {
 	missingManaged := []string{}
 	missingExternal := []string{}
 	for _, tool := range tools {
@@ -74,6 +74,9 @@ func doctorSuggestions(tools []adapters.ToolInfo, inferenceStatus inferenceRepor
 		if len(commands) > 0 {
 			suggestions = append(suggestions, doctorSuggestion{Title: "Install optional scanners not managed by Caphe", Reason: "Install only the adapters your workflows use, then rerun caphe doctor.", Commands: commands})
 		}
+	}
+	if database.Available && !database.Valid {
+		suggestions = append(suggestions, doctorSuggestion{Title: "Refresh the Grype vulnerability database", Reason: database.Error, Commands: []string{"caphe doctor --fix", "grype db update"}, Automatic: true})
 	}
 	suggestions = append(suggestions, doctorSuggestion{
 		Title:  "Run the repository's first audit",
@@ -134,10 +137,15 @@ func (a *app) applyDoctorFixes(ctx context.Context, tools []adapters.ToolInfo, r
 	if !runtimeAvailable {
 		requested = append(requested, "llama.cpp")
 	}
-	if len(requested) == 0 {
-		return nil
+	if len(requested) > 0 {
+		if err := a.installManagedTools(ctx, requested); err != nil {
+			return err
+		}
 	}
-	return a.installManagedTools(ctx, requested)
+	if _, err := exec.LookPath("grype"); err == nil {
+		return ensureGrypeDatabase(ctx)
+	}
+	return nil
 }
 
 func (a *app) installManagedTools(ctx context.Context, requested []string) error {

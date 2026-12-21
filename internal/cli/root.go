@@ -133,11 +133,12 @@ func (a *app) doctor() *cobra.Command {
 		}
 		provider, _ := inference.NewLlamaCPP("http://127.0.0.1:8080", 2*time.Second)
 		ai, _ := provider.Available(cmd.Context())
+		database := inspectGrypeDatabase(cmd.Context())
 		stop()
 		inferenceStatus := inferenceReport{Provider: "llama.cpp", Available: ai, Endpoint: "http://127.0.0.1:8080", RuntimeAvailable: runtimeErr == nil, RuntimePath: runtimePath, LaunchMode: "ephemeral-loopback-subprocess"}
-		return a.print(doctorReport{Healthy: storageOK, Storage: storageReport{Path: a.dataDir, Available: storageOK}, Hardware: i, Tools: tools, Inference: inferenceStatus, Suggestions: doctorSuggestions(tools, inferenceStatus)})
+		return a.print(doctorReport{Healthy: storageOK, Storage: storageReport{Path: a.dataDir, Available: storageOK}, Hardware: i, Tools: tools, GrypeDatabase: database, Inference: inferenceStatus, Suggestions: doctorSuggestions(tools, inferenceStatus, database)})
 	}}
-	command.Flags().BoolVar(&fix, "fix", false, "install missing checksum-pinned Caphe-managed scanners and llama.cpp from a source checkout")
+	command.Flags().BoolVar(&fix, "fix", false, "install missing managed tools and refresh the Grype vulnerability database")
 	return command
 }
 func (a *app) hardwareCmd() *cobra.Command {

@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -113,6 +114,11 @@ func (a *app) setupCmd() *cobra.Command {
 			}
 			if err := a.installManagedTools(cmd.Context(), requested); err != nil {
 				return err
+			}
+			if slices.Contains(ids, "grype") {
+				if err := ensureGrypeDatabase(cmd.Context()); err != nil {
+					return err
+				}
 			}
 			if aiEnabled {
 				if _, err := inference.EnsureModel(cmd.Context(), filepath.Join(a.dataDir, "models"), dogfoodModelURL, dogfoodModelDigest); err != nil {

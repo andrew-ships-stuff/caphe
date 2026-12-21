@@ -32,7 +32,7 @@ Caphe publishes checksum-pinned release binaries through its Homebrew tap. A sou
    caphe setup
    ```
 
-   Setup initializes local state, lets you choose the default scanners and bounded CPU inference, and offers to install every missing checksum-pinned tool needed by that selection. Caphe discovers its managed tool directory automatically, so no shell `PATH` edit is required. Run `caphe setup --install` later to repair a partial installation, or `caphe doctor` to inspect it. Caphe does not substitute generated or mock findings.
+   Setup initializes local state, lets you choose the default scanners and bounded CPU inference, and offers to install every missing checksum-pinned tool needed by that selection. When Grype is selected, installation also verifies and updates its vulnerability database. Caphe discovers its managed tool directory automatically, so no shell `PATH` edit is required. Run `caphe setup --install` later to repair a partial installation, or `caphe doctor` to inspect it. Caphe does not substitute generated or mock findings.
 
 3. **Run the fixed audit workflow**
 
@@ -92,7 +92,7 @@ Use the complete command printed by `caphe doctor` to enable `audit --ai --ai-se
 | Symptom | Check |
 | --- | --- |
 | `scanner executable not found` | Run `caphe setup --install`, then `caphe tools doctor`. |
-| Grype database is stale or fails to load | Run the managed `grype db update`. For persistent corruption, run `grype db delete` then `grype db update` (requires network). Repeated hydration/migration errors may need an upstream fix and a reviewed pin update; reinstalling Caphe does not repair the database. |
+| Grype database is stale or fails to load | Run `caphe doctor --fix` or `caphe setup --install`; both refresh the database when Grype is selected or installed. For persistent corruption, run `grype db delete` then `grype db update` (requires network). Repeated hydration/migration errors may need an upstream fix and a reviewed pin update. |
 | Lock validation fails | Recompile after changing the workflow or adapter contract. Locks are tamper-evident. |
 | A required task is skipped | Inspect the execution manifest for a failed dependency. Optional dependencies must be declared in both `needs` and `optionalNeeds`. |
 | Inference server unavailable | Confirm `llama-server` is listening on `localhost`, `127.0.0.1`, or `::1`. Remote endpoints are rejected. |
