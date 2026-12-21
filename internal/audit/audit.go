@@ -52,6 +52,7 @@ type AIOptions struct {
 
 type Options struct {
 	Target       string
+	GitRef       string
 	Workflow     string
 	DataDir      string
 	Concurrency  int
@@ -188,7 +189,7 @@ func Run(ctx context.Context, options Options) (Bundle, error) {
 	if err := ValidateAIOptions(options.AI); err != nil {
 		return Bundle{}, err
 	}
-	prepared, err := source.PrepareWithLimits(options.Target, options.SourceLimits)
+	prepared, err := source.PrepareContextWithLimits(ctx, options.Target, options.GitRef, options.SourceLimits)
 	if err != nil {
 		return Bundle{}, err
 	}
@@ -229,7 +230,7 @@ func Run(ctx context.Context, options Options) (Bundle, error) {
 	if err != nil {
 		return Bundle{}, err
 	}
-	bundle := Bundle{SchemaVersion: SchemaVersion, GeneratedAt: time.Now().UTC(), CapheVersion: options.CapheVersion, Target: options.Target, Workflow: options.Workflow, WorkflowDigest: manifest.WorkflowDigest, ExecutionID: manifest.ExecutionID, Status: manifest.Status, Tasks: manifest.Tasks, Findings: items, Metrics: Metrics{BySeverity: map[string]int{}, ByTool: map[string]int{}}}
+	bundle := Bundle{SchemaVersion: SchemaVersion, GeneratedAt: time.Now().UTC(), CapheVersion: options.CapheVersion, Target: prepared.Display, Workflow: options.Workflow, WorkflowDigest: manifest.WorkflowDigest, ExecutionID: manifest.ExecutionID, Status: manifest.Status, Tasks: manifest.Tasks, Findings: items, Metrics: Metrics{BySeverity: map[string]int{}, ByTool: map[string]int{}}}
 	bundle.Coverage = scanCoverage(manifest.Tasks)
 	bundle.ObservationScope = "scanner observations in the current snapshot; exploitability is not verified"
 	for _, item := range items {

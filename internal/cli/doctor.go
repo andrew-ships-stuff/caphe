@@ -80,7 +80,7 @@ func doctorSuggestions(tools []adapters.ToolInfo, inferenceStatus inferenceRepor
 		Reason: "Missing optional scanners are skipped; failed scanners remain failed, and the bundle reports incomplete coverage.",
 		Commands: []string{
 			"caphe audit .",
-			"caphe findings list",
+			"caphe results findings list",
 			reportOpenCommand(),
 		},
 	})
