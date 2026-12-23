@@ -31,7 +31,7 @@ ZIP uploads unwrap a single visible wrapper directory but preserve hidden reposi
 
 Docker Compose and Helm packaging are included under `deployments/`. The Helm worker has default-deny ingress and egress and no Kubernetes service-account token.
 
-The cluster image includes default model weights at `/opt/caphe/models`; workers verify them without network access. Host workers use `--ai-model-cache` to select pre-provisioned weights, or `--ai=false` to disable inference. Use `--ai-threads` and `--ai-parallel` to tune the shared runtime. Audit bundles distinguish failed scanners from unavailable tools and report incomplete coverage independently of finding counts.
+The cluster image includes default model weights at `/opt/caphe/models`; workers verify them without network access. Host workers use `--ai-model-cache` to select pre-provisioned weights, or `--ai=false` to disable inference. Use `--ai-threads` and `--ai-parallel` to tune the shared runtime. The Compose and AWS deployment guides include a networked Grype database updater that writes to shared storage; workers remain offline. Audit bundles distinguish failed scanners from unavailable tools and report incomplete coverage independently of finding counts.
 
 :::caution
 The first release uses a shared-volume filesystem queue and at-least-once leases. It does not yet provide a Kubernetes custom resource, OIDC, object storage, task-level fan-out, or exactly-once execution.

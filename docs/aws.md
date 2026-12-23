@@ -8,9 +8,10 @@ can submit jobs through one endpoint. Each job bundle reports scanner coverage;
 a completed job can still contain skipped or failed scanners.
 
 The cluster image currently contains Poutine, Syft, Grype, and Gitleaks. It
-does not contain Opengrep rules or a usable offline Grype vulnerability database.
-Plan separate provisioning and verification of those assets before requiring
-complete SAST or dependency vulnerability coverage. Do not treat a healthy
+does not contain Opengrep rules or a Grype vulnerability database. The steps
+below refresh a shared Grype database for offline workers. Verify the refresh
+job and scan coverage before requiring dependency vulnerability coverage;
+SAST still needs separately provisioned Opengrep rules. Do not treat a healthy
 service or a successful job as proof of complete coverage.
 
 ## Shared preparation
@@ -49,12 +50,17 @@ separately managed TLS reverse proxy in front of the workbench.
 cp deployments/docker/auth.example.json deployments/docker/auth.json
 # Replace the example token with a random token; restrict auth.json to its owner.
 chmod 600 deployments/docker/auth.json
-docker compose -f deployments/docker/compose.yaml up --build -d
+make deploy-compose
 curl --fail http://127.0.0.1:3000/healthz
 ```
 
-The Compose worker has `network_mode: none`; the API and worker share a named
-Docker volume. Back up that volume and the tenant credentials together if job
+`make deploy-compose` builds the images, runs the one-shot Grype database
+updater, then starts the services. The updater has network access and writes
+the database into the shared volume; the worker keeps `network_mode: none`.
+Schedule the updater at least daily on the host, using
+`docker compose -f deployments/docker/compose.yaml run --rm --no-deps grype-db-update`.
+Check the updater exit status and logs; Grype rejects an old database. The API
+and worker share a named Docker volume. Back up that volume and the tenant credentials together if job
 history must survive replacement of the instance. For local browser access,
 SSM's `AWS-StartPortForwardingSession` can forward host port 3000 to your
 workstation without publishing the port to the VPC. The CLI can reach the same
@@ -90,6 +96,8 @@ helm upgrade --install caphe deployments/helm/caphe --namespace caphe \
 kubectl -n caphe apply -f deployments/aws/eks/ingress.yaml
 kubectl -n caphe rollout status deployment/caphe-api
 kubectl -n caphe rollout status deployment/caphe-worker
+kubectl -n caphe create job caphe-grype-db-bootstrap --from=cronjob/caphe-grype-db-update
+kubectl -n caphe wait --for=condition=complete job/caphe-grype-db-bootstrap --timeout=10m
 ```
 
 Replace the digest placeholders with 64 lowercase hex characters. The chart
@@ -98,7 +106,10 @@ StorageClass retains access points after deletion, so remove obsolete ones
 deliberately. The example Ingress routes only the workbench; its `/api/` proxy
 reaches the cluster API inside Kubernetes. Grant ECR pull access to the nodes or
 pod identity as appropriate. Verify the ALB health check and TLS certificate
-before sending a tenant token.
+before sending a tenant token. The chart's Grype database CronJob refreshes
+daily; allow it outbound HTTPS to the Grype database source while the worker
+NetworkPolicy continues to deny network traffic. Check the bootstrap and
+subsequent CronJob logs, and alert on failures.
 
 ## ECS Fargate with EFS
 
@@ -125,6 +136,7 @@ python3 deployments/aws/ecs/render-task-definitions.py \
   --output-dir /tmp/caphe-ecs
 aws ecs register-task-definition --cli-input-json file:///tmp/caphe-ecs/control.json
 aws ecs register-task-definition --cli-input-json file:///tmp/caphe-ecs/worker.json
+aws ecs register-task-definition --cli-input-json file:///tmp/caphe-ecs/grype-db-update.json
 ```
 
 Pass `--architecture ARM64` if both images target arm64. Create the ECS services
@@ -160,6 +172,30 @@ Secrets Manager injects the JSON into the API process environment. Limit ECS
 Exec and task inspection permissions accordingly; rotate the secret by deploying
 a fresh control task. Worker tasks receive no tenant secret. Keep their root
 filesystem and ephemeral storage sized for scanner scratch files.
+
+Run the `caphe-grype-db-update` task once before submitting jobs and schedule
+it daily through EventBridge Scheduler. The
+[`grype-db-schedule.example.json`](../deployments/aws/ecs/grype-db-schedule.example.json)
+file is a Scheduler input template: replace its cluster, registered task
+definition, Scheduler role, subnet, and security group placeholders, then run
+`aws scheduler create-schedule --cli-input-json file://path/to/edited-schedule.json`.
+Update the schedule's task-definition ARN whenever the cluster image is replaced.
+The Scheduler role needs `ecs:RunTask` for this task definition and
+`iam:PassRole` for its task and execution roles; see the
+[AWS ECS scheduled-task role guidance](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/CWE_IAM_role.html).
+Give this maintenance task a separate
+security group with outbound NFS to EFS and HTTPS to the Grype database source;
+it must use the same EFS access point as workers. For the first update:
+
+```bash
+aws ecs run-task --cluster CAPHE_CLUSTER --task-definition caphe-grype-db-update \
+  --launch-type FARGATE \
+  --network-configuration 'awsvpcConfiguration={subnets=[SUBNET_A,SUBNET_B],securityGroups=[DB_UPDATE_SG],assignPublicIp=DISABLED}'
+```
+
+Wait for the task to stop with container exit code zero before relying on Grype
+coverage. The updater receives no tenant secret. Keep its outbound access
+separate from the worker's NFS-only security group.
 
 ## Submit and inspect a job
 

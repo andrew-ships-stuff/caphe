@@ -51,6 +51,7 @@ services:
       SYFT_CHECK_FOR_APP_UPDATE: "false"
       GRYPE_CHECK_FOR_APP_UPDATE: "false"
       GRYPE_DB_AUTO_UPDATE: "false"
+      GRYPE_DB_CACHE_DIR: /var/lib/caphe/cluster/grype-db
     image: caphe-cluster:local
     build:
       context: ../..
@@ -79,6 +80,27 @@ services:
     mem_limit: 4g
     depends_on:
       - api
+
+  grype-db-update:
+    profiles: [maintenance]
+    image: caphe-cluster:local
+    build:
+      context: ../..
+      dockerfile: deployments/docker/Dockerfile.cluster
+    entrypoint: [/opt/caphe/bin/grype]
+    command: [db, update]
+    environment:
+      GRYPE_DB_CACHE_DIR: /var/lib/caphe/cluster/grype-db
+      GRYPE_CHECK_FOR_APP_UPDATE: "false"
+    volumes:
+      - cluster-data:/var/lib/caphe/cluster
+    read_only: true
+    tmpfs:
+      - /tmp:size=1g,mode=1777
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    mem_limit: 2g
 
 volumes:
   cluster-data:

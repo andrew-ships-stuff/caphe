@@ -16,3 +16,6 @@ storage:
   accessMode: ReadWriteMany
   storageClassName: caphe-efs
   size: 20Gi
+
+grypeDB:
+  enabled: true

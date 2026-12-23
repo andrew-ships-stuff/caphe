@@ -87,13 +87,29 @@ def render(args):
             {"name": "SYFT_CHECK_FOR_APP_UPDATE", "value": "false"},
             {"name": "GRYPE_CHECK_FOR_APP_UPDATE", "value": "false"},
             {"name": "GRYPE_DB_AUTO_UPDATE", "value": "false"},
+            {"name": "GRYPE_DB_CACHE_DIR", "value": "/var/lib/caphe/cluster/grype-db"},
         ],
         "mountPoints": [{"sourceVolume": "cluster-data", "containerPath": "/var/lib/caphe/cluster"}],
         "logConfiguration": logs(args.region, args.worker_log_group, "worker"),
     }
+    db_update = {
+        "name": "grype-db-update",
+        "image": args.cluster_image,
+        "essential": True,
+        "user": "65532:65532",
+        "entryPoint": ["/opt/caphe/bin/grype"],
+        "command": ["db", "update"],
+        "environment": [
+            {"name": "GRYPE_DB_CACHE_DIR", "value": "/var/lib/caphe/cluster/grype-db"},
+            {"name": "GRYPE_CHECK_FOR_APP_UPDATE", "value": "false"},
+        ],
+        "mountPoints": [{"sourceVolume": "cluster-data", "containerPath": "/var/lib/caphe/cluster"}],
+        "logConfiguration": logs(args.region, args.worker_log_group, "grype-db-update"),
+    }
     return {
         "control.json": task("caphe-control", 1024, 2048, args.region, args.execution_role, args.task_role, args.architecture, volume, [api, ui]),
         "worker.json": task("caphe-worker", 2048, 4096, args.region, args.execution_role, args.task_role, args.architecture, volume, [worker]),
+        "grype-db-update.json": task("caphe-grype-db-update", 1024, 2048, args.region, args.execution_role, args.task_role, args.architecture, volume, [db_update]),
     }
 
 
