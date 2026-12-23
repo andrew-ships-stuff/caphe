@@ -6,10 +6,14 @@ import (
 	"encoding/hex"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 )
 
 func TestWriteVerifiedRepairsTamperedCache(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows does not preserve Unix executable permission bits")
+	}
 	path := filepath.Join(t.TempDir(), "cache", "scanner")
 	good := []byte("pinned executable")
 	hash := sha256.Sum256(good)
