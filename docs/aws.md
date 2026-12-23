@@ -15,7 +15,8 @@ service or a successful job as proof of complete coverage.
 
 ## Shared preparation
 
-Build `deployments/docker/Dockerfile.cluster` and `Dockerfile.ui` for the target
+Configure the AWS CLI for the intended account and region. Build
+`deployments/docker/Dockerfile.cluster` and `Dockerfile.ui` for the target
 CPU architecture. For EKS and ECS, push both images to private ECR repositories,
 record the **image digests**, and deploy those digests rather than floating tags.
 Allow the build host to download the pinned tools and model. A cluster worker
@@ -147,7 +148,8 @@ Replace the placeholders with your cluster, private subnet, security group,
 and target group identifiers. Attach a TLS listener to the ALB and route it
 to the control target group. Give the control task a security group
 that permits ALB traffic to port 3000, outbound NFS to EFS, and outbound HTTPS
-to approved Git hosts and required AWS endpoints. Give worker tasks a **separate**
+through controlled egress to approved Git hosts and required AWS endpoints.
+Give worker tasks a **separate**
 security group with no inbound rules and outbound NFS to EFS only. Remove its
 default allow-all egress rule. Fargate tasks always have a network interface;
 the security group enforces the worker network boundary declared by
