@@ -39,6 +39,13 @@ func TestDoctorSuggestionsOfferManagedFixAndDayOneAudit(t *testing.T) {
 	}
 }
 
+func TestDoctorSuggestionsWithoutDatabaseReport(t *testing.T) {
+	suggestions := doctorSuggestions(nil, inferenceReport{RuntimeAvailable: true})
+	if !strings.Contains(suggestionText(suggestions), "caphe audit .") {
+		t.Fatal("doctor suggestions omitted the first audit")
+	}
+}
+
 func TestManagedToolBinHonorsOverride(t *testing.T) {
 	t.Setenv("CAPHE_TOOL_BIN", "/tmp/caphe-tools")
 	if got := managedToolBin(); got != "/tmp/caphe-tools" {

@@ -41,7 +41,7 @@ func (a *app) localAIStatus() (map[string]any, error) {
 	return map[string]any{"enabled": enabled, "provider": "llama.cpp", "available": runtimeErr == nil && modelErr == nil, "runtimeAvailable": runtimeErr == nil, "runtimeEmbedded": native.Available(), "runtimePath": path, "modelVerified": modelErr == nil, "model": dogfoodModelName, "modelDigest": dogfoodModelDigest, "managed": true, "loopbackOnly": true, "launchMode": "ephemeral-loopback-subprocess"}, nil
 }
 
-func doctorSuggestions(tools []adapters.ToolInfo, inferenceStatus inferenceReport, database grypeDatabaseReport) []doctorSuggestion {
+func doctorSuggestions(tools []adapters.ToolInfo, inferenceStatus inferenceReport, database ...grypeDatabaseReport) []doctorSuggestion {
 	missingManaged := []string{}
 	missingExternal := []string{}
 	for _, tool := range tools {
@@ -75,8 +75,8 @@ func doctorSuggestions(tools []adapters.ToolInfo, inferenceStatus inferenceRepor
 			suggestions = append(suggestions, doctorSuggestion{Title: "Install optional scanners not managed by Caphe", Reason: "Install only the adapters your workflows use, then rerun caphe doctor.", Commands: commands})
 		}
 	}
-	if database.Available && !database.Valid {
-		suggestions = append(suggestions, doctorSuggestion{Title: "Refresh the Grype vulnerability database", Reason: database.Error, Commands: []string{"caphe doctor --fix", "grype db update"}, Automatic: true})
+	if len(database) > 0 && database[0].Available && !database[0].Valid {
+		suggestions = append(suggestions, doctorSuggestion{Title: "Refresh the Grype vulnerability database", Reason: database[0].Error, Commands: []string{"caphe doctor --fix", "grype db update"}, Automatic: true})
 	}
 	suggestions = append(suggestions, doctorSuggestion{
 		Title:  "Run the repository's first audit",
