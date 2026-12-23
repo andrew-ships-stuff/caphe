@@ -4,6 +4,8 @@ Audit finding reviews request compact, one-sentence explanation and remediation 
 
 Inference is enabled by default for interactive, non-interactive, and JSON audits, unless disabled by saved setup preferences or `--ai=false`. Release binaries embed the pinned native runtime; model weights remain a separately cached, digest-verified asset. `caphe setup --install` provisions those weights. Source development builds can use managed tools or `make build-release` to embed the runtime.
 
+The separate `make build-standalone` binary embeds the default digest-verified Qwen2.5-1.5B-Instruct Q4_K_M weights. It materializes them into the private model cache when inference needs them, including with `--ai-offline`. A different model digest still follows the normal cache or explicit download path.
+
 The runtime explicitly disables GPU layers. Threads default to physical cores bounded by Go's effective `GOMAXPROCS`; `--ai-threads` overrides this. Two inference slots share one loaded model by default, using continuous batching. `--ai-parallel` accepts up to 16 slots. CPU memory bandwidth often limits generation before RAM capacity; benchmark your actual model before increasing concurrency. Each slot gets its own input-plus-output context allowance. Model size is never silently increased based on RAM.
 
 Use `--ai-offline --ai-model-cache PATH` for an audit that must use existing weights without downloading them. When scanners produce no findings, inference reports `no_evidence` and does not load a model. This does not imply complete scanner coverage. AI metadata includes status, prompt/completion token totals, and elapsed time for tuning and diagnostics.

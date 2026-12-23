@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/andrew-ships-stuff/caphe/internal/findings"
+	"github.com/andrew-ships-stuff/caphe/internal/standalone"
 )
 
 type Scanner struct{ id, binary, version string }
@@ -20,11 +21,17 @@ type Scanner struct{ id, binary, version string }
 func NewScanner(id, binary string) *Scanner {
 	return &Scanner{id: id, binary: binary, version: "adapter-v2"}
 }
+func (s *Scanner) resolveBinary() (string, error) {
+	if path, err := standalone.Tool(s.binary); path != "" || err != nil {
+		return path, err
+	}
+	return exec.LookPath(s.binary)
+}
 func (s *Scanner) ID() string                 { return s.id }
 func (s *Scanner) Version() string            { return s.version }
 func (s *Scanner) Capabilities() []Capability { return []Capability{"repository-scan"} }
 func (s *Scanner) Detect(ctx context.Context) ToolInfo {
-	p, err := exec.LookPath(s.binary)
+	p, err := s.resolveBinary()
 	if err != nil {
 		return ToolInfo{ID: s.id, Error: err.Error()}
 	}
@@ -116,7 +123,7 @@ func (s *Scanner) Validate(raw json.RawMessage) error {
 }
 func (s *Scanner) Execute(ctx context.Context, req Request) (Result, error) {
 	start := time.Now()
-	p, err := exec.LookPath(s.binary)
+	p, err := s.resolveBinary()
 	if err != nil {
 		return Result{}, fmt.Errorf("%s unavailable: %w", s.binary, err)
 	}
@@ -128,7 +135,26 @@ func (s *Scanner) Execute(ctx context.Context, req Request) (Result, error) {
 	if err != nil {
 		return Result{}, err
 	}
-	out, _, code, err := RunCommand(ctx, req.Target, p, args, req.MaxOutput)
+	var env []string
+	if standalone.Available() {
+		env = []string{"SYFT_CHECK_FOR_APP_UPDATE=false"}
+	}
+	if s.id == "scanner.poutine" && standalone.Available() {
+		if _, configured := cfg["config"]; !configured {
+			config, err := standalone.PoutineConfig()
+			if err != nil {
+				return Result{}, err
+			}
+			args = append(args, "--config", config)
+		}
+	}
+	if s.id == "scanner.grype" && standalone.Available() {
+		if err := standalone.EnsureGrypeDB(ctx, p); err != nil {
+			return Result{}, err
+		}
+		env = append(env, standalone.GrypeEnv()...)
+	}
+	out, _, code, err := RunCommandEnv(ctx, req.Target, p, args, req.MaxOutput, env)
 	if err != nil && !(s.id == "scanner.osv" && code == 1) {
 		return Result{Command: append([]string{p}, args...), ExitCode: code, Duration: time.Since(start)}, err
 	}
@@ -156,6 +182,16 @@ func (s *Scanner) args(target string, cfg map[string]any, inputs map[string]stri
 		}
 		if strings.HasPrefix(rules, "-") {
 			return nil, fmt.Errorf("invalid ruleset")
+		}
+		if rules == "caphe:standalone-rules" {
+			resolved, err := standalone.Rules()
+			if err != nil {
+				return nil, err
+			}
+			if resolved == "" {
+				return nil, fmt.Errorf("standalone rules unavailable")
+			}
+			rules = resolved
 		}
 		return []string{"scan", "--json", "--config", rules, "."}, nil
 	case "scanner.syft":

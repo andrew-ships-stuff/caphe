@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"fmt"
 	"github.com/andrew-ships-stuff/caphe/internal/native"
+	"github.com/andrew-ships-stuff/caphe/internal/standalone"
 	"io"
 	"net"
 	"net/http"
@@ -203,6 +204,9 @@ func EnsureModel(ctx context.Context, cacheDir, rawURL, digest string, client ..
 	if !modelDigestPattern.MatchString(digest) {
 		return "", fmt.Errorf("model digest must be sha256:<64 hex>")
 	}
+	if path, err := standalone.EnsureModel(cacheDir, digest); path != "" || err != nil {
+		return path, err
+	}
 	u, err := url.Parse(rawURL)
 	if err != nil || u.Scheme != "https" || u.Host == "" || u.User != nil {
 		return "", fmt.Errorf("model URL must be HTTPS without credentials")
@@ -267,6 +271,13 @@ func CachedModel(cacheDir, digest string) (string, error) {
 		return "", fmt.Errorf("verified offline model unavailable: %w", err)
 	}
 	return path, nil
+}
+
+func PrepareOfflineModel(cacheDir, digest string) (string, error) {
+	if path, err := standalone.EnsureModel(cacheDir, digest); path != "" || err != nil {
+		return path, err
+	}
+	return CachedModel(cacheDir, digest)
 }
 
 func verifyFileDigest(path, digest string) error {

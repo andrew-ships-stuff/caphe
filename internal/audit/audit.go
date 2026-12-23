@@ -316,7 +316,7 @@ func attachAI(ctx context.Context, bundle *Bundle, options Options) error {
 		var modelPath string
 		var err error
 		if ai.Offline {
-			modelPath, err = inference.CachedModel(cache, ai.ModelDigest)
+			modelPath, err = inference.PrepareOfflineModel(cache, ai.ModelDigest)
 		} else {
 			modelPath, err = inference.EnsureModel(ctx, cache, ai.ModelURL, ai.ModelDigest)
 		}

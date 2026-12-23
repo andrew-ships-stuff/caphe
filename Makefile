@@ -1,4 +1,4 @@
-.PHONY: help build install uninstall install-tools tools-install test test-e2e test-e2e-real vet check demo
+.PHONY: help build build-standalone install uninstall install-tools tools-install test test-e2e test-e2e-real vet check demo
 
 CAPHE_CACHE ?= $(if $(XDG_CACHE_HOME),$(XDG_CACHE_HOME),$(HOME)/.cache)/caphe
 CAPHE_BIN ?= $(CAPHE_CACHE)/bin
@@ -7,6 +7,7 @@ TOOLS ?= poutine,actionlint,opengrep,syft,grype,gitleaks,llama.cpp
 help:
 	@echo 'build/test'
 	@echo '  make build                     build ./bin/caphe'
+	@echo '  make build-standalone          build ./bin/caphe-standalone with pinned tools, model, and dated Grype DB'
 	@echo '  make test | vet | check        go test, go vet, both + build'
 	@echo '  make demo                      scan examples/vulnerable-go'
 	@echo '  make install-tools             install pinned managed tools'
@@ -37,6 +38,11 @@ build:
 build-release:
 	go run ./scripts/embed-runtime
 	go build -tags bundled -trimpath -o bin/caphe ./cmd/caphe
+
+build-standalone:
+	go run ./scripts/embed-runtime
+	go run ./scripts/embed-standalone
+	go build -tags bundled,standalone -trimpath -o bin/caphe-standalone ./cmd/caphe
 
 install: build-release install-tools
 	@mkdir -p "$(CAPHE_BIN)" "$(CAPHE_CACHE)/libexec"
