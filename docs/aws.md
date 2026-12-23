@@ -1,0 +1,178 @@
+# Deploy Caphe on AWS
+
+Caphe's API and workers share a filesystem queue. These are three supported
+deployment shapes for that queue: one EC2 host with Docker Compose, EKS with
+EFS, and ECS Fargate with EFS. Start with a private network and expose the
+workbench through TLS. The workbench proxies `/api/` to the Caphe API, so users
+can submit jobs through one endpoint. Each job bundle reports scanner coverage;
+a completed job can still contain skipped or failed scanners.
+
+The cluster image currently contains Poutine, Syft, Grype, and Gitleaks. It
+does not contain Opengrep rules or a usable offline Grype vulnerability database.
+Plan separate provisioning and verification of those assets before requiring
+complete SAST or dependency vulnerability coverage. Do not treat a healthy
+service or a successful job as proof of complete coverage.
+
+## Shared preparation
+
+Build `deployments/docker/Dockerfile.cluster` and `Dockerfile.ui` for the target
+CPU architecture. For EKS and ECS, push both images to private ECR repositories,
+record the **image digests**, and deploy those digests rather than floating tags.
+Allow the build host to download the pinned tools and model. A cluster worker
+needs roughly 4 GiB of memory and local scratch space; size EFS for the retained
+job archives and bundles. Give the API outbound HTTPS access only to approved
+Git hosts when Git URL submissions are enabled. Set a retention period and
+monitor EFS capacity and job failures.
+
+Create tenant credentials with a random token of at least 32 characters:
+
+```json
+{"tokens":[{"tenant":"your-team","token":"REPLACE_WITH_A_RANDOM_TOKEN_OF_AT_LEAST_32_CHARACTERS"}]}
+```
+
+Keep the real file out of Git. Rotate it by replacing the secret and restarting
+the API. The API authenticates tenant requests; TLS termination and access to
+the workbench are the operator's responsibility. Restrict the UI to trusted
+users and networks, since the browser holds a tenant bearer token.
+
+## Single EC2 host with Compose
+
+Use a Linux EC2 instance with enough CPU, memory, and EBS space for the API,
+workbench, worker, and queue. Install Docker Engine with the Compose plugin and
+clone a reviewed Caphe revision. Set the instance security group to allow SSH
+only if needed; the supplied Compose file publishes the API and workbench on
+host loopback. Connect with SSM Session Manager port forwarding or put a
+separately managed TLS reverse proxy in front of the workbench.
+
+```bash
+cp deployments/docker/auth.example.json deployments/docker/auth.json
+# Replace the example token with a random token; restrict auth.json to its owner.
+chmod 600 deployments/docker/auth.json
+docker compose -f deployments/docker/compose.yaml up --build -d
+curl --fail http://127.0.0.1:3000/healthz
+```
+
+The Compose worker has `network_mode: none`; the API and worker share a named
+Docker volume. Back up that volume and the tenant credentials together if job
+history must survive replacement of the instance. For local browser access,
+SSM's `AWS-StartPortForwardingSession` can forward host port 3000 to your
+workstation without publishing the port to the VPC. The CLI can reach the same
+workbench at `http://127.0.0.1:3000/api` through that tunnel. This path is a
+single-host deployment; the named volume is not shared across EC2 instances.
+
+## EKS with EFS
+
+Provision an EKS cluster, EFS filesystem with mount targets in the worker
+subnets, the EFS CSI driver with permission to create access points, and an
+ingress controller that supports the included ALB Ingress. Allow NFS port 2049
+from the EKS nodes to EFS; keep the workbench ingress internal. Use a network
+policy enforcing CNI and confirm that the worker's deny-all policy is enforced.
+EFS mounts are performed by the node and do not require pod egress.
+
+Replace the filesystem ID in
+[`efs-storageclass.yaml`](../deployments/aws/eks/efs-storageclass.yaml), and
+replace the host and ACM certificate ARN in
+[`ingress.yaml`](../deployments/aws/eks/ingress.yaml). Create a Kubernetes Secret
+from the credentials file, then install the chart with the supplied AWS values:
+
+```bash
+kubectl apply -f deployments/aws/eks/efs-storageclass.yaml
+kubectl create namespace caphe
+kubectl -n caphe create secret generic caphe-auth --from-file=auth.json=/secure/path/auth.json
+helm upgrade --install caphe deployments/helm/caphe --namespace caphe \
+  -f deployments/aws/eks/values.yaml \
+  --set auth.existingSecret=caphe-auth \
+  --set image.repository=ACCOUNT.dkr.ecr.REGION.amazonaws.com/caphe-cluster \
+  --set image.digest=sha256:CLUSTER_IMAGE_DIGEST \
+  --set ui.image.repository=ACCOUNT.dkr.ecr.REGION.amazonaws.com/caphe-ui \
+  --set ui.image.digest=sha256:UI_IMAGE_DIGEST
+kubectl -n caphe apply -f deployments/aws/eks/ingress.yaml
+kubectl -n caphe rollout status deployment/caphe-api
+kubectl -n caphe rollout status deployment/caphe-worker
+```
+
+Replace the digest placeholders with 64 lowercase hex characters. The chart
+validates their format when provided. Its PVC uses EFS `ReadWriteMany`; the
+StorageClass retains access points after deletion, so remove obsolete ones
+deliberately. The example Ingress routes only the workbench; its `/api/` proxy
+reaches the cluster API inside Kubernetes. Grant ECR pull access to the nodes or
+pod identity as appropriate. Verify the ALB health check and TLS certificate
+before sending a tenant token.
+
+## ECS Fargate with EFS
+
+Provision an EFS filesystem and access point whose root is owned by UID/GID
+65532 with permissions that allow the Caphe container to write. Create mount
+targets in every task subnet. Grant the **task role** EFS `ClientMount` and
+`ClientWrite` for that access point, and the **execution role** ECR pull,
+CloudWatch Logs write, and `secretsmanager:GetSecretValue` for the auth secret.
+Store the exact credentials JSON as a Secrets Manager secret. Create separate
+CloudWatch log groups and two ECS services in one cluster: one replica of the
+control task and one or more worker tasks. The control task runs the API and
+workbench together, so the workbench talks to API loopback. Connect an internal
+ALB to the control service on port 3000 with `/healthz` as its health check.
+
+Generate registerable task definitions with reviewed image digests:
+
+```bash
+python3 deployments/aws/ecs/render-task-definitions.py \
+  --cluster-image ACCOUNT.dkr.ecr.REGION.amazonaws.com/caphe-cluster@sha256:CLUSTER_IMAGE_DIGEST \
+  --ui-image ACCOUNT.dkr.ecr.REGION.amazonaws.com/caphe-ui@sha256:UI_IMAGE_DIGEST \
+  --region REGION --execution-role EXECUTION_ROLE_ARN --task-role TASK_ROLE_ARN \
+  --auth-secret-arn AUTH_SECRET_ARN --efs-id EFS_ID --access-point ACCESS_POINT_ID \
+  --control-log-group /ecs/caphe-control --worker-log-group /ecs/caphe-worker \
+  --output-dir /tmp/caphe-ecs
+aws ecs register-task-definition --cli-input-json file:///tmp/caphe-ecs/control.json
+aws ecs register-task-definition --cli-input-json file:///tmp/caphe-ecs/worker.json
+```
+
+Pass `--architecture ARM64` if both images target arm64. Create the ECS services
+using these two registered task families. For example, after creating a private
+ECS cluster and an internal ALB target group with target type `ip`, register
+the control task behind that target group and launch workers separately:
+
+```bash
+aws ecs create-service --cluster CAPHE_CLUSTER --service-name caphe-control \
+  --task-definition caphe-control --desired-count 1 --launch-type FARGATE \
+  --network-configuration 'awsvpcConfiguration={subnets=[SUBNET_A,SUBNET_B],securityGroups=[CONTROL_SG],assignPublicIp=DISABLED}' \
+  --load-balancers 'targetGroupArn=CONTROL_TARGET_GROUP_ARN,containerName=ui,containerPort=3000'
+aws ecs create-service --cluster CAPHE_CLUSTER --service-name caphe-worker \
+  --task-definition caphe-worker --desired-count 1 --launch-type FARGATE \
+  --network-configuration 'awsvpcConfiguration={subnets=[SUBNET_A,SUBNET_B],securityGroups=[WORKER_SG],assignPublicIp=DISABLED}'
+aws ecs wait services-stable --cluster CAPHE_CLUSTER \
+  --services caphe-control caphe-worker
+```
+
+Replace the placeholders with your cluster, private subnet, security group,
+and target group identifiers. Attach a TLS listener to the ALB and route it
+to the control target group. Give the control task a security group
+that permits ALB traffic to port 3000, outbound NFS to EFS, and outbound HTTPS
+to approved Git hosts and required AWS endpoints. Give worker tasks a **separate**
+security group with no inbound rules and outbound NFS to EFS only. Remove its
+default allow-all egress rule. Fargate tasks always have a network interface;
+the security group enforces the worker network boundary declared by
+`--network-enforced`. Verify it in the deployed VPC before accepting untrusted
+repositories. The EFS mount uses TLS and IAM authorization in both tasks.
+
+Secrets Manager injects the JSON into the API process environment. Limit ECS
+Exec and task inspection permissions accordingly; rotate the secret by deploying
+a fresh control task. Worker tasks receive no tenant secret. Keep their root
+filesystem and ephemeral storage sized for scanner scratch files.
+
+## Submit and inspect a job
+
+With a tunnel or private TLS workbench URL, set `CAPHE_CLUSTER_TOKEN` in your
+shell and use the cluster CLI. The workbench endpoint ends in `/api`:
+
+```bash
+export CAPHE_CLUSTER_TOKEN=YOUR_TENANT_TOKEN
+caphe cluster workflows --endpoint https://caphe.example.internal/api
+caphe cluster submit --git https://github.com/your-org/your-repo.git \
+  --endpoint https://caphe.example.internal/api
+```
+
+The Git host must be on the API allowlist. For a local repository, use
+`caphe cluster submit --archive repository.zip --endpoint ...` or the workbench
+upload flow. Fetch the bundle and inspect its task statuses and coverage before
+interpreting findings. The direct `caphe cluster audit TARGET` convenience
+command is tracked in [the repository scan PR](https://github.com/andrew-ships-stuff/caphe/pull/38).

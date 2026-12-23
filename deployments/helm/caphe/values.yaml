@@ -1,6 +1,7 @@
 image:
   repository: ghcr.io/andrew-ships-stuff/caphe-cluster
   tag: "0.1.0-dev"
+  digest: ""
   pullPolicy: IfNotPresent
 
 auth:
@@ -39,6 +40,7 @@ ui:
   image:
     repository: ghcr.io/andrew-ships-stuff/caphe-workbench
     tag: "0.1.0-dev"
+    digest: ""
     pullPolicy: IfNotPresent
   service:
     type: ClusterIP

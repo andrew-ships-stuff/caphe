@@ -28,7 +28,7 @@ spec:
         seccompProfile: {type: RuntimeDefault}
       containers:
         - name: caphe
-          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          image: "{{ include "caphe.clusterImage" . }}"
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           args:
             - cluster

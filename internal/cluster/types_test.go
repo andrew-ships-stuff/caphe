@@ -51,3 +51,20 @@ func TestAuthenticatorTenantIsolation(t *testing.T) {
 		t.Fatal("unexpected authentication")
 	}
 }
+
+func TestAuthenticatorJSONUsesStrictFileContract(t *testing.T) {
+	token := strings.Repeat("x", 32)
+	valid := `{"tokens":[{"tenant":"acme","token":"` + token + `"}]}`
+	auth, err := LoadAuthenticatorJSON([]byte(valid))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if tenant, ok := auth.Authenticate(token); !ok || tenant != "acme" {
+		t.Fatalf("tenant=%q ok=%v", tenant, ok)
+	}
+	for _, input := range []string{valid + `{}`, `{"tokens":[{"tenant":"acme","token":"` + token + `","unexpected":true}]}`, `{"tokens":[]}`} {
+		if _, err := LoadAuthenticatorJSON([]byte(input)); err == nil {
+			t.Fatalf("accepted invalid authentication JSON: %s", input)
+		}
+	}
+}

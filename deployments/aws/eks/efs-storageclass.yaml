@@ -1,0 +1,14 @@
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: caphe-efs
+provisioner: efs.csi.aws.com
+parameters:
+  provisioningMode: efs-ap
+  fileSystemId: fs-REPLACE_WITH_YOUR_EFS_ID
+  basePath: /caphe
+  directoryPerms: "700"
+  uid: "65532"
+  gid: "65532"
+reclaimPolicy: Retain
+volumeBindingMode: Immediate
