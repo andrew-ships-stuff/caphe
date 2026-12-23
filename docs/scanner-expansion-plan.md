@@ -35,9 +35,11 @@ Fuzzing needs a user-supplied harness and a bounded execution profile. It cannot
 3. Add language and IaC fixture tests for Go, Rust, Java, Kotlin, JavaScript, TypeScript, Terraform, and OpenTofu. Publish a coverage matrix that distinguishes source SAST, dependency findings, IaC checks, and skipped tools. Add a tool to the default workflow only after those tests and offline behavior are defined.
 4. Design DAST and fuzz target contracts as separate proposals before introducing active network traffic or execution of project code.
 
-## Release and CLI observations (macOS arm64, 2026-12-22)
+## Release and CLI observations (2026-12-22)
 
-The three downloaded release files matched the manifest's SHA-256 values. The zizmor tarball contains a flat `zizmor` executable and no license file; its source license must be supplied as a notice when redistributed. The gosec tarball contains `gosec`, `LICENSE.txt`, and `README.md`. Hadolint is a single executable. All three report the pinned versions when run with `--version`. Other platform archive layouts still require inspection by the standalone build.
+The three downloaded release files matched the manifest's SHA-256 values. The zizmor tarball contains a flat `zizmor` executable and no license file; its source license must be supplied as a notice when redistributed. The gosec tarball contains `gosec`, `LICENSE.txt`, and `README.md`. Hadolint is a single executable. All three report the pinned versions when run with `--version`.
+
+Linux amd64 and Windows amd64 archives for zizmor and gosec also matched their SHA-256 values. Their layouts are flat: zizmor contains only `zizmor` or `zizmor.exe`; gosec contains `gosec` or `gosec.exe` plus `LICENSE.txt` and `README.md`. Those binaries were inspected as archive contents but not executed on their target operating systems. The other platform archives still require layout inspection by the standalone build.
 
 On small local fixtures, `zizmor --offline --format=sarif --no-exit-codes .`, `gosec -fmt sarif -no-fail ./...`, and `hadolint --format sarif --no-fail Dockerfile` emitted SARIF 2.1.0. Zizmor reported progress outside its SARIF stream; capture stdout and stderr separately. Gosec's SARIF included source snippets, which should be handled as potentially sensitive evidence.
 
