@@ -186,6 +186,8 @@ Serves the embedded security engineering workbench and same-origin-proxies `/api
 | --- | --- | --- |
 | `--listen` | `127.0.0.1:3000` | workbench HTTP listen address |
 | `--api` | `http://127.0.0.1:8787` | cluster API origin (fixed server-side proxy target) |
+| `--tls-cert`, `--tls-key` | unset | PEM server identity for optional native TLS 1.3; configure together |
+| `--tls-require-pq` | `false` | accept only hybrid X25519MLKEM768 key exchange; controlled clients only |
 
 See [deployments.md](deployments.md) for the workbench feature set, proxy security model, and deployment recipes.
 
@@ -215,6 +217,8 @@ Runs the authenticated control plane.
 | `--git-timeout` | `5m` | Git acquisition timeout |
 | `--allow-worker-network` | `false` | admit restricted-network worker jobs |
 | `--network-enforced` | `false` | record that deployment policy enforces submitted worker network modes |
+| `--tls-cert`, `--tls-key` | unset | PEM server identity for optional native TLS 1.3; configure together |
+| `--tls-require-pq` | `false` | accept only hybrid X25519MLKEM768 key exchange; controlled clients only |
 
 Byte values accept `B`, `KiB`, `MiB`, `GiB`, `TiB` suffixes.
 

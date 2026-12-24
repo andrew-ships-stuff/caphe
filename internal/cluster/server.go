@@ -2,6 +2,7 @@ package cluster
 
 import (
 	"context"
+	"crypto/tls"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -28,6 +29,7 @@ type ServerConfig struct {
 	GitTimeout      time.Duration
 	NetworkEnforced bool
 	Log             io.Writer
+	TLS             *tls.Config
 }
 
 type Server struct {
@@ -73,6 +75,9 @@ func (s *Server) Run(ctx context.Context) error {
 	listener, err := net.Listen("tcp", s.config.ListenAddress)
 	if err != nil {
 		return err
+	}
+	if s.config.TLS != nil {
+		listener = tls.NewListener(listener, s.config.TLS)
 	}
 	if s.config.Log != nil {
 		fmt.Fprintf(s.config.Log, "Caphe cluster API listening on %s\n", listener.Addr())

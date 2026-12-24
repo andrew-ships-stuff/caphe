@@ -2,6 +2,7 @@ package workbench
 
 import (
 	"context"
+	"crypto/tls"
 	"embed"
 	"encoding/json"
 	"errors"
@@ -110,6 +111,10 @@ func (w *headerWriter) Write(p []byte) (int, error) {
 }
 
 func Serve(ctx context.Context, listen, endpoint string, log io.Writer) error {
+	return ServeTLS(ctx, listen, endpoint, log, nil)
+}
+
+func ServeTLS(ctx context.Context, listen, endpoint string, log io.Writer, config *tls.Config) error {
 	handler, err := Handler(endpoint)
 	if err != nil {
 		return err
@@ -118,8 +123,13 @@ func Serve(ctx context.Context, listen, endpoint string, log io.Writer) error {
 	if err != nil {
 		return err
 	}
+	scheme := "http"
+	if config != nil {
+		listener = tls.NewListener(listener, config)
+		scheme = "https"
+	}
 	server := &http.Server{Handler: handler, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Minute, WriteTimeout: 10 * time.Minute, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 16 << 10}
-	fmt.Fprintf(log, "Caphe workbench: http://%s (API: %s)\n", listener.Addr(), endpoint)
+	fmt.Fprintf(log, "Caphe workbench: %s://%s (API: %s)\n", scheme, listener.Addr(), endpoint)
 	go func() {
 		<-ctx.Done()
 		shutdown, cancel := context.WithTimeout(context.Background(), 5*time.Second)

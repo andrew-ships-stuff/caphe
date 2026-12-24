@@ -15,6 +15,7 @@ import (
 	"github.com/andrew-ships-stuff/caphe/internal/audit"
 	"github.com/andrew-ships-stuff/caphe/internal/cluster"
 	"github.com/andrew-ships-stuff/caphe/internal/compiler"
+	"github.com/andrew-ships-stuff/caphe/internal/servertls"
 	"github.com/andrew-ships-stuff/caphe/internal/source"
 	"github.com/andrew-ships-stuff/caphe/internal/workflow"
 	"github.com/spf13/cobra"
@@ -27,9 +28,9 @@ func (a *app) clusterCmd() *cobra.Command {
 }
 
 func (a *app) clusterServeCmd() *cobra.Command {
-	var listen, root, authFile, authEnv, maxMemory string
+	var listen, root, authFile, authEnv, maxMemory, tlsCert, tlsKey string
 	var workflowRefs, gitHosts []string
-	var insecure, allowWorkerNetwork, networkEnforced bool
+	var insecure, allowWorkerNetwork, networkEnforced, tlsRequirePQ bool
 	var maxCPU, maxFiles int64
 	var maxTimeout, retention, gitTimeout time.Duration
 	var maxUpload, maxExpanded int64
@@ -89,6 +90,10 @@ func (a *app) clusterServeCmd() *cobra.Command {
 			}
 			allowedHosts[host] = true
 		}
+		tlsConfig, err := servertls.Load(tlsCert, tlsKey, tlsRequirePQ)
+		if err != nil {
+			return err
+		}
 		server, err := cluster.NewServer(cluster.ServerConfig{
 			ListenAddress: listen,
 			Store:         store,
@@ -106,6 +111,7 @@ func (a *app) clusterServeCmd() *cobra.Command {
 			GitTimeout:      gitTimeout,
 			NetworkEnforced: networkEnforced,
 			Log:             a.stderr,
+			TLS:             tlsConfig,
 		})
 		if err != nil {
 			return err
@@ -130,6 +136,9 @@ func (a *app) clusterServeCmd() *cobra.Command {
 	command.Flags().DurationVar(&gitTimeout, "git-timeout", 5*time.Minute, "Git acquisition timeout")
 	command.Flags().BoolVar(&allowWorkerNetwork, "allow-worker-network", false, "admit restricted-network worker jobs")
 	command.Flags().BoolVar(&networkEnforced, "network-enforced", false, "record that deployment policy enforces submitted worker network modes")
+	command.Flags().StringVar(&tlsCert, "tls-cert", "", "PEM server certificate for native TLS")
+	command.Flags().StringVar(&tlsKey, "tls-key", "", "PEM private key for native TLS")
+	command.Flags().BoolVar(&tlsRequirePQ, "tls-require-pq", false, "require a hybrid ML-KEM TLS key exchange (controlled clients only)")
 	return command
 }
 
