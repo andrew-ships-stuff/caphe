@@ -19,12 +19,13 @@ import (
 )
 
 type doctorReport struct {
-	Healthy     bool                `json:"healthy"`
-	Storage     storageReport       `json:"storage"`
-	Hardware    hardware.Inspection `json:"hardware"`
-	Tools       []adapters.ToolInfo `json:"tools"`
-	Inference   inferenceReport     `json:"inference"`
-	Suggestions []doctorSuggestion  `json:"suggestions,omitempty"`
+	Healthy       bool                `json:"healthy"`
+	Storage       storageReport       `json:"storage"`
+	Hardware      hardware.Inspection `json:"hardware"`
+	Tools         []adapters.ToolInfo `json:"tools"`
+	GrypeDatabase grypeDatabaseReport `json:"grypeDatabase"`
+	Inference     inferenceReport     `json:"inference"`
+	Suggestions   []doctorSuggestion  `json:"suggestions,omitempty"`
 }
 
 type storageReport struct {
@@ -101,6 +102,23 @@ func renderDoctor(w io.Writer, report doctorReport) error {
 	}
 	if err := renderTools(w, report.Tools, true); err != nil {
 		return err
+	}
+	if report.GrypeDatabase.Available {
+		state := "✓ ready"
+		if !report.GrypeDatabase.Valid {
+			state = "✗ not ready"
+		}
+		if _, err := fmt.Fprintf(w, "\nGrype vulnerability database\n  %s", state); err != nil {
+			return err
+		}
+		if report.GrypeDatabase.Error != "" {
+			if _, err := fmt.Fprintf(w, " — %s", report.GrypeDatabase.Error); err != nil {
+				return err
+			}
+		}
+		if _, err := fmt.Fprintln(w); err != nil {
+			return err
+		}
 	}
 	if _, err := fmt.Fprintln(w, "\nInference"); err != nil {
 		return err
