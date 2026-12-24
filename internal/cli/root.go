@@ -58,11 +58,27 @@ func (a *app) addManagedToolsToPath() {
 	_ = os.Setenv("PATH", os.Getenv("PATH")+string(os.PathListSeparator)+binDir)
 }
 func (a *app) root() *cobra.Command {
-	c := &cobra.Command{Use: "caphe", Short: "Compile and execute evidence-first security workflows", SilenceUsage: true, SilenceErrors: true}
+	c := &cobra.Command{Use: "caphe", Short: "Scan a repository and investigate security findings", SilenceUsage: true, SilenceErrors: true}
 	defaultDir, _ := os.UserConfigDir()
 	c.PersistentFlags().StringVar(&a.dataDir, "data-dir", filepath.Join(defaultDir, "caphe"), "state and artifact directory")
 	c.PersistentFlags().BoolVar(&a.jsonOutput, "json", false, "emit machine-readable JSON")
-	c.AddCommand(a.version(), a.setupCmd(), a.doctor(), a.initCmd(), a.hardwareCmd(), a.aiCmd(), a.toolsCmd(), a.workflowsCmd(), a.compileCmd(), a.validateCmd(), a.runCmd(), a.scanCmd(), a.auditCmd(), a.clusterCmd(), a.uiCmd(), a.findingsCmd(), a.graphCmd(), a.reportCmd(), a.benchmarkCmd(), a.githubCmd())
+	c.AddCommand(a.auditCmd(), a.setupCmd(), a.doctor(), a.uiCmd(), a.clusterCmd(), a.version())
+	workflowCmd := &cobra.Command{Use: "workflow", Short: "Manage and run security workflows"}
+	workflowCmd.AddCommand(a.initCmd(), a.workflowsCmd(), a.compileCmd(), a.validateCmd(), a.runCmd(), a.scanCmd())
+	c.AddCommand(workflowCmd)
+	resultsCmd := &cobra.Command{Use: "results", Short: "Inspect findings and render reports"}
+	resultsCmd.AddCommand(a.findingsCmd(), a.graphCmd(), a.reportCmd())
+	c.AddCommand(resultsCmd)
+	systemCmd := &cobra.Command{Use: "system", Short: "Inspect tools, hardware, inference, and benchmarks"}
+	systemCmd.AddCommand(a.hardwareCmd(), a.toolsCmd(), a.aiCmd(), a.benchmarkCmd())
+	c.AddCommand(systemCmd)
+	integrationsCmd := &cobra.Command{Use: "integrations", Short: "Connect Caphe to external development services"}
+	integrationsCmd.AddCommand(a.githubCmd())
+	c.AddCommand(integrationsCmd)
+	for _, legacy := range []*cobra.Command{a.initCmd(), a.hardwareCmd(), a.aiCmd(), a.toolsCmd(), a.workflowsCmd(), a.compileCmd(), a.validateCmd(), a.runCmd(), a.scanCmd(), a.findingsCmd(), a.graphCmd(), a.reportCmd(), a.benchmarkCmd(), a.githubCmd()} {
+		legacy.Hidden = true
+		c.AddCommand(legacy)
+	}
 	return c
 }
 func (a *app) print(v any) error {

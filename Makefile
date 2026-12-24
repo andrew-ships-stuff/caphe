@@ -1,4 +1,4 @@
-.PHONY: help build build-standalone install uninstall install-tools tools-install test test-e2e test-e2e-real vet check demo
+.PHONY: help build build-standalone install uninstall install-tools tools-install test test-e2e test-e2e-real vet check demo wiki-sync
 
 CAPHE_CACHE ?= $(if $(XDG_CACHE_HOME),$(XDG_CACHE_HOME),$(HOME)/.cache)/caphe
 CAPHE_BIN ?= $(CAPHE_CACHE)/bin
@@ -11,6 +11,9 @@ help:
 	@echo '  make test | vet | check        go test, go vet, both + build'
 	@echo '  make demo                      scan examples/vulnerable-go'
 	@echo '  make install-tools             install pinned managed tools'
+	@echo ''
+	@echo 'docs'
+	@echo '  make wiki-sync                 sync docs/ to the GitHub wiki (needs gh auth or WIKI_SYNC_TOKEN)'
 	@echo ''
 	@echo 'ui'
 	@echo '  make ui                        run the workbench at http://127.0.0.1:3000'
@@ -75,6 +78,9 @@ check: test vet build
 
 demo: build
 	./bin/caphe scan examples/vulnerable-go --workflow caphe:demo-local
+
+wiki-sync:
+	bash scripts/wiki-sync.sh
 
 .PHONY: integration-docker-compose-tests integration-swarm-tests integration-k8s-tests
 CAPHE_TEST_AUTH_FILE ?= $(CURDIR)/deployments/docker/auth.json

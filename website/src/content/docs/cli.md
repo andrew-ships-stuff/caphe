@@ -13,15 +13,29 @@ This reference reflects the source command tree in the current `0.1.0-dev` snaps
 | `--json` | `false` | Emit stable machine-readable JSON instead of the terminal presentation. |
 | `-h`, `--help` | — | Show command help. |
 
-## Compile and execute
+## Scan a repository
 
 ```text
-caphe workflows list
-caphe workflows validate WORKFLOW
-caphe compile WORKFLOW [-o|--output workflow.lock.json]
-caphe validate LOCKFILE
-caphe run LOCKFILE [--target .] [--concurrency N]
-caphe scan TARGET [--workflow FILE] [--concurrency N]
+caphe setup
+caphe doctor
+caphe audit [DIRECTORY|ZIP|HTTPS_GIT_URL] [--ref COMMIT_SHA]
+caphe ui
+caphe cluster audit TARGET [--ref COMMIT_SHA] [--workflow-digest DIGEST] [--json]
+```
+
+An HTTPS Git URL resolves to its current HEAD unless `--ref` supplies a full commit SHA. The fetched commit is verified and recorded in the bundle target. Git URL scans require Git and network access.
+
+`cluster audit` submits a directory, ZIP, or HTTPS Git URL to a configured service, waits, downloads a verified bundle, and prints its findings with `--json`. It selects the registered workflow automatically when the service has exactly one.
+
+## Compile and execute workflows
+
+```text
+caphe workflow workflows list
+caphe workflow workflows validate WORKFLOW
+caphe workflow compile WORKFLOW [-o|--output workflow.lock.json]
+caphe workflow validate LOCKFILE
+caphe workflow run LOCKFILE [--target .] [--concurrency N]
+caphe workflow scan TARGET [--workflow FILE] [--concurrency N]
 caphe audit [TARGET] [--workflow FILE] [--concurrency N]
 caphe setup [--tools LIST] [--ai=false] [--install]
 ```
@@ -34,10 +48,10 @@ caphe setup [--tools LIST] [--ai=false] [--install]
 | --- | --- |
 | `caphe version` | Print Caphe, compiler, Go, OS, and architecture versions. |
 | `caphe doctor` | Inspect storage, hardware, scanners, and loopback inference availability. |
-| `caphe init` | Optionally initialize state and add missing Poutine/Dependabot repository configuration; it is not required before audit. |
-| `caphe hardware inspect` | Report CPU, memory, disk, container, and declared limit data. |
-| `caphe tools list` | List detected registered scanner adapters. |
-| `caphe tools doctor` | Inspect the same scanner detection information for diagnostics. |
+| `caphe workflow init` | Optionally initialize state and add missing Poutine/Dependabot repository configuration; it is not required before audit. |
+| `caphe system hardware inspect` | Report CPU, memory, disk, container, and declared limit data. |
+| `caphe system tools list` | List detected registered scanner adapters. |
+| `caphe system tools doctor` | Inspect the same scanner detection information for diagnostics. |
 
 The tool commands include Opengrep, Syft, Grype, Gitleaks, Poutine, OPA, OSV-Scanner, Checkov, and Kubescape. Detection does not install a tool or silently replace a missing executable.
 
@@ -46,10 +60,10 @@ Interactive output uses aligned sections and status marks: `✓` succeeded or av
 ## Findings, graph, and reports
 
 ```text
-caphe findings list
-caphe findings explain FINDING_ID
-caphe graph query --finding FINDING_ID
-caphe report [--format table|json|sarif|html] [-o|--output -]
+caphe results findings list
+caphe results findings explain FINDING_ID
+caphe results graph query --finding FINDING_ID
+caphe results report [--format table|json|sarif|html] [-o|--output -]
 ```
 
 Reports read persisted findings. The default `table` format is human-readable. JSON and SARIF include structured records; HTML is a self-contained local report. `caphe report --json` selects JSON unless `--format` is explicitly provided.
@@ -57,11 +71,11 @@ Reports read persisted findings. The default `table` format is human-readable. J
 ## Optional inference
 
 ```text
-caphe ai status
-caphe ai models
-caphe ai recommend
-caphe ai doctor
-caphe ai analyze --finding ID --model NAME --model-digest sha256:…
+caphe system ai status
+caphe system ai models
+caphe system ai recommend
+caphe system ai doctor
+caphe system ai analyze --finding ID --model NAME --model-digest sha256:…
                  [--endpoint http://127.0.0.1:8080] [--timeout 60s]
 ```
 
@@ -70,7 +84,7 @@ caphe ai analyze --finding ID --model NAME --model-digest sha256:…
 ## Benchmarks
 
 ```text
-caphe benchmark run [--iterations 1000]
+caphe system benchmark run [--iterations 1000]
 ```
 
 This is a deterministic normalization smoke test. It explicitly reports unavailable correlation, AI, and verification baselines as `not_run`.

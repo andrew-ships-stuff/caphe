@@ -14,7 +14,7 @@ import (
 )
 
 func (a *app) auditCmd() *cobra.Command {
-	var workflowRef, output, sarifOutput, markdownOutput, htmlOutput, aiEndpoint, aiModel, aiModelDigest, aiModelURL, aiLlamaServer, aiModelCache string
+	var workflowRef, gitRef, output, sarifOutput, markdownOutput, htmlOutput, aiEndpoint, aiModel, aiModelDigest, aiModelURL, aiLlamaServer, aiModelCache string
 	var concurrency, aiThreads, aiParallel, maxModelCalls, maxInputTokens, maxOutputTokens int
 	var aiEnabled, aiServe, aiOffline bool
 	var maxInferenceTime time.Duration
@@ -39,7 +39,7 @@ func (a *app) auditCmd() *cobra.Command {
 			}
 		}
 		progress := a.auditProgress(target, workflowRef)
-		bundle, err := audit.Run(cmd.Context(), audit.Options{Target: target, Workflow: workflowRef, DataDir: a.dataDir, Concurrency: concurrency, CapheVersion: Version, Registry: a.registry, Progress: progress, AI: audit.AIOptions{Enabled: aiEnabled, Serve: aiServe, Offline: aiOffline, ModelCache: aiModelCache, Endpoint: aiEndpoint, Model: aiModel, ModelDigest: aiModelDigest, ModelURL: aiModelURL, LlamaServer: aiLlamaServer, Threads: aiThreads, Parallel: aiParallel, MaxCalls: maxModelCalls, MaxInputTokens: maxInputTokens, MaxOutputTokens: maxOutputTokens, MaxTotalTime: maxInferenceTime, BestEffort: implicitAI}})
+		bundle, err := audit.Run(cmd.Context(), audit.Options{Target: target, GitRef: gitRef, Workflow: workflowRef, DataDir: a.dataDir, Concurrency: concurrency, CapheVersion: Version, Registry: a.registry, Progress: progress, AI: audit.AIOptions{Enabled: aiEnabled, Serve: aiServe, Offline: aiOffline, ModelCache: aiModelCache, Endpoint: aiEndpoint, Model: aiModel, ModelDigest: aiModelDigest, ModelURL: aiModelURL, LlamaServer: aiLlamaServer, Threads: aiThreads, Parallel: aiParallel, MaxCalls: maxModelCalls, MaxInputTokens: maxInputTokens, MaxOutputTokens: maxOutputTokens, MaxTotalTime: maxInferenceTime, BestEffort: implicitAI}})
 		if err != nil {
 			return err
 		}
@@ -66,6 +66,7 @@ func (a *app) auditCmd() *cobra.Command {
 		return a.print(map[string]any{"bundle": output, "sarif": sarifOutput, "markdown": markdownOutput, "html": htmlOutput, "digest": bundle.Digest, "status": bundle.Status, "coverage": bundle.Coverage, "metrics": bundle.Metrics, "synthesis": bundle.Synthesis != nil, "ai": bundle.AI})
 	}}
 	command.Flags().StringVar(&workflowRef, "workflow", defaultAuditWorkflow, "workflow YAML or caphe:<bundled-name>; default aggregates opengrep, syft, grype, gitleaks, and poutine with graceful degradation")
+	command.Flags().StringVar(&gitRef, "ref", "", "full commit SHA for an HTTPS Git target (defaults to its current HEAD)")
 	command.Flags().StringVarP(&output, "output", "o", "caphe-audit.json", "bundle JSON output (empty skips)")
 	command.Flags().StringVar(&sarifOutput, "sarif-output", "caphe-audit.sarif", "SARIF output (empty skips)")
 	command.Flags().StringVar(&markdownOutput, "markdown-output", "caphe-audit.md", "Markdown report output (empty skips)")

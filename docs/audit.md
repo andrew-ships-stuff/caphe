@@ -7,14 +7,33 @@ caphe audit
 caphe audit .
 ```
 
-A directory at any depth is a valid target. ZIP archives are extracted into a private temporary workspace before scanners run; absolute paths, parent traversal, symlinks, excessive entry counts, and archives over the extraction limit are rejected.
+A directory at any depth is a valid target. ZIP archives are extracted into a private temporary workspace before scanners run; absolute paths, parent traversal, symlinks, excessive entry counts, and archives over the extraction limit are rejected. ZIPs with a single visible wrapper directory are unwrapped; hidden repository directories such as `.github/` are preserved so workflow-only snapshots remain scannable. HTTPS Git URLs are resolved to an immutable commit, fetched into a temporary checkout, bounded by the same file and size limits, and removed after the audit. The resolved commit is recorded in the bundle target.
 
 ```bash
 caphe audit path/to/nested/repository
 caphe audit repository.zip
+caphe audit https://github.com/example/repository.git
+caphe audit https://github.com/example/repository.git --ref 0123456789abcdef0123456789abcdef01234567
 ```
 
 The default outputs are `caphe-audit.json`, `caphe-audit.sarif`, `caphe-audit.md`, and `caphe-audit.html`. Pass an empty value to skip an output. The HTML report is self-contained and works offline. It supports text, severity, and scanner filters and displays scanner coverage so skipped tools are not mistaken for a clean audit. CVE identifiers link to the NIST National Vulnerability Database and CWE identifiers link to MITRE when the viewer chooses to follow them.
+
+## The bundle
+
+`caphe-audit.json` is the canonical artifact (`caphe.dev/audit/bundle/v1alpha1`); HTML, Markdown, and SARIF are views derived from it. Its main fields:
+
+| Field | Meaning |
+| --- | --- |
+| `status`, `coverage` | run status and scanner coverage: `complete` requires at least one succeeded scanner and zero unavailable or failed scanner tasks. Skipped scanners land in `unavailable`, failed ones in `failed`; either makes the audit `incomplete` while retaining all available evidence. |
+| `tasks` | per-task runtime results (status, findings, duration, errors) |
+| `findings`, `metrics` | normalized findings plus counts by severity, by tool, and model calls |
+| `groups` | deterministic, deduplicated remediation groups (package@version → fix versions, collapsed rule+location occurrences, tallied advisories with NVD/GitHub/OSV/Opengrep-registry links) |
+| `recommendations`, `dedup`, `synthesis` | copyable agent fix prompts, optional local-LLM duplicate-group **hypotheses** (never auto-merged), and an optional repository risk summary — all hypothesis-labeled |
+| `ai` | inference metadata: status, enabled, model + digest, endpoint, call count, prompt/completion tokens, duration, reviewed/unreviewed findings, dedup groups reviewed, errors |
+| `observationScope` | fixed statement that findings are scanner observations in the current snapshot and exploitability is not verified |
+| `digest` | SHA-256 over the canonical bundle JSON with the digest field blank (`sha256:…`) |
+
+Reading a bundle back is strict: unknown fields, trailing content, an unsupported schema version, a missing digest, or a digest mismatch are all rejected.
 
 An existing bundle can be validated by its embedded digest and rendered again:
 
@@ -28,3 +47,10 @@ The bundle is the canonical artifact. HTML, Markdown, and SARIF are views derive
 ## Offline boundary
 
 Caphe itself does not require a remote service, and HTML rendering makes no background requests. Individual scanners and scanner configuration can still introduce network access. The regular binary's `caphe:default` workflow names the upstream `p/security-audit` ruleset. The separate standalone binary defaults to `caphe:standalone`, which uses one original local Go rule and bundles its scanner executables, model, and a dated Grype database. Its SAST coverage is limited to the embedded rule. Grype retains its five-day database age validation; an old snapshot can make the dependency task incomplete. Run `caphe-standalone tools db-update` to explicitly fetch a fresh database when network access is available. Custom workflows and explicit model URLs can still request network resources.
+
+## Related
+
+- Full flag reference: [cli.md](cli.md#caphe-audit-target)
+- Inference defaults and budgets: [inference.md](inference.md)
+- Coverage and failure semantics: [security.md](security.md)
+- The same bundle produced by the cluster service: [cluster.md](cluster.md)

@@ -10,7 +10,9 @@
 [![Go](https://img.shields.io/github/go-mod/go-version/andrew-ships-stuff/caphe?logo=go)](https://github.com/andrew-ships-stuff/caphe/blob/main/go.mod)
 [![License: MIT](https://img.shields.io/github/license/andrew-ships-stuff/caphe)](https://github.com/andrew-ships-stuff/caphe/blob/main/LICENSE)
 
-Caphe is an evidence-first security audit CLI and self-hosted service. It compiles declarative YAML into a content-addressed workflow lock, executes a fixed DAG of installed security scanners, preserves their raw output, normalizes and correlates findings in SQLite, and emits digest-pinned JSON, SARIF, Markdown, and HTML reports with a deterministic remediation plan.
+Caphe scans a repository with open source security tools and gives you one report of the findings, evidence, and scanner coverage. Run it on a directory, a ZIP archive, or an HTTPS Git URL. You can also deploy its authenticated API and workers to accept scans from other users and systems. Reports are available as JSON, SARIF, Markdown, and HTML.
+
+Under the hood, Caphe compiles a fixed scanner workflow, preserves raw scanner output, and correlates observations into a digest-verified bundle. Those controls make the result traceable without making you author a workflow to run your first scan.
 
 Security scanners—not an LLM—produce Caphe's potential vulnerability findings. Caphe groups their evidence, surfaces available package fix versions, and generates copyable fix prompts. Optional CPU inference can review scanner results using a small, digest-verified model served by `llama.cpp` on loopback. Model-written explanations, priorities, and deduplication suggestions remain clearly labeled, unverified `hypothesis` output and never control execution or policy.
 
@@ -52,7 +54,15 @@ Missing optional scanners become explicit `skipped` tasks, never fabricated find
 brew install andrew-ships-stuff/tap/caphe
 caphe setup
 caphe audit .
+# Or scan a remote repository at its current HEAD:
+caphe audit https://github.com/example/project.git
 ```
+
+Use `caphe audit URL --ref COMMIT_SHA` to pin a remote scan to a specific full commit ID. Without `--ref`, Caphe resolves the remote HEAD once, fetches that exact commit, and records it in the bundle target. Git URL scans require Git and network access. Release archives contain the Caphe binary and native CPU inference runtime; scanner executables are installed separately by `caphe setup` or your package manager.
+
+The top-level help focuses on `audit`, `setup`, `doctor`, `ui`, and `cluster`. Lower-level commands live under `workflow`, `results`, `system`, and `integrations`. Previous command paths remain available for existing scripts.
+
+On a deployed service with one registered workflow, `caphe cluster audit ./my-repo --endpoint https://caphe.example.internal` uploads the repository, waits for the worker, and downloads a verified bundle. It accepts a ZIP or HTTPS Git URL too. Set `CAPHE_CLUSTER_TOKEN` for authentication; pass `--json` to print the complete findings and coverage response.
 
 `caphe setup` is the first-run command: it initializes local state, lets you choose scanners and bounded CPU inference, and offers to install every missing checksum-pinned tool needed by that selection. Caphe automatically discovers its managed tool directory; no shell `PATH` edit is required. Run `caphe setup --install` later to repair a partial installation, or `caphe doctor` to inspect exactly what is available. Missing optional scanners still degrade to explicit `skipped` tasks; Caphe never fabricates replacement findings.
 
@@ -165,11 +175,11 @@ docker compose -f deployments/docker/compose.yaml up --build --scale worker=3
 helm upgrade --install caphe deployments/helm/caphe --set auth.existingSecret=caphe-auth
 ```
 
-See [docs/cluster.md](docs/cluster.md) for authentication, storage, network isolation, submission, and current scalability boundaries. Cluster workers intentionally disable inference today; adding service-side CPU inference requires server-owned model, digest, and budget policy.
+See [docs/cluster.md](docs/cluster.md) for authentication, storage, network isolation, submission, and current scalability boundaries. Cluster workers run inference by default from a pre-provisioned, digest-verified model cache and never download weights; `--ai=false` selects scanner-only workers.
 
 ## GitHub CI for other repositories
 
-Caphe ships a reusable composite Action and a fork-safe two-workflow review pattern. See [CI_SETUP_FOR_NEW_REPOS.md](CI_SETUP_FOR_NEW_REPOS.md) for complete copy/paste analyzer and trusted-publisher workflows, required permissions, branch-protection guidance, optional bounded CPU inference, and the pinned upgrade procedure. The consumer template currently uses `caphe:git-security` for GitHub Actions scanning; it does not claim the full local `caphe audit .` scanner suite.
+Caphe ships a reusable composite Action and a fork-safe two-workflow review pattern. See [docs/github-ci.md](docs/github-ci.md) for complete copy/paste analyzer and trusted-publisher workflows, required permissions, branch-protection guidance, optional bounded CPU inference, and the pinned upgrade procedure. The consumer template currently uses `caphe:git-security` for GitHub Actions scanning; it does not claim the full local `caphe audit .` scanner suite.
 
 ## Five-minute local demo
 
@@ -280,6 +290,16 @@ caphe findings list --json   # structured findings
 ```
 
 `caphe report` defaults to a readable table. Use `--format json`, `--format sarif`, or `--format html` for report artifacts; `caphe report --json` also selects JSON when no explicit format is supplied.
+
+## Documentation
+
+Full documentation lives in [docs/](docs/) and is published to the [GitHub wiki](https://github.com/andrew-ships-stuff/caphe/wiki): every merge to `main` syncs the two automatically, and `make wiki-sync` performs a manual sync.
+
+- [Getting started](docs/getting-started.md) — install, first audit, demo fixture
+- [Command reference](docs/cli.md) — every command and flag
+- [Audit bundles](docs/audit.md) · [Workflows and lockfiles](docs/workflows.md) · [Scanner adapters](docs/adapters.md) · [Architecture](docs/architecture.md)
+- [CPU inference](docs/inference.md) · [Cluster execution](docs/cluster.md) · [Local deployments](docs/deployments.md) (including the [workbench](docs/deployments.md#workbench))
+- [GitHub CI for other repositories](docs/github-ci.md) · [Security model](docs/security.md) · [Releasing](docs/releasing.md) · [Roadmap](docs/roadmap.md)
 
 ## License
 
