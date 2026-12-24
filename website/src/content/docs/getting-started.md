@@ -38,14 +38,15 @@ Caphe publishes checksum-pinned release binaries through its Homebrew tap. A sou
 
    ```bash
    caphe audit .
+   caphe audit https://github.com/example/repository.git
    ```
 
-   The terminal narrates each scanner and core task, reports skips and finding counts, then builds the deterministic remediation plan. Missing optional scanners do not fail the audit. Use `--json` for quiet, stable machine output.
+   The terminal narrates each scanner and core task, reports skips and finding counts, then builds the deterministic remediation plan. Missing optional scanners do not fail the audit. HTTPS Git scans require Git and network access; Caphe records the fetched commit in the bundle. Use `--json` for quiet, stable machine output.
 
 4. **Optionally run the deliberately vulnerable fixture from a source checkout**
 
    ```bash
-   ./caphe workflows validate caphe:demo-local
+   ./caphe workflow workflows validate caphe:demo-local
    ./caphe audit examples/vulnerable-go --workflow caphe:demo-local
    ```
 
@@ -54,7 +55,7 @@ Caphe publishes checksum-pinned release binaries through its Homebrew tap. A sou
 5. **Inspect and export results**
 
    ```bash
-   caphe findings list
+   caphe results findings list
    open caphe-audit.html
    ```
 
@@ -80,9 +81,9 @@ caphe --data-dir .caphe-ci audit . --json
 Inference is not required for scanning. Audits enable it by default, including JSON and non-interactive execution; use `caphe audit . --ai=false` for scanner-only execution. Release binaries embed the native CPU runtime. Setup with installation provisions verified model weights; Caphe manages the private runtime process automatically.
 
 ```bash
-caphe hardware inspect --json
-caphe ai recommend --json
-caphe ai doctor --json
+caphe system hardware inspect --json
+caphe system ai recommend --json
+caphe system ai doctor --json
 ```
 
 Use the complete command printed by `caphe doctor` to enable `audit --ai --ai-serve`; it includes the model name, HTTPS source, and required digest. All accepted model text remains an unverified hypothesis. See [CPU inference](../cpu-inference/) for the trust boundary.
@@ -91,7 +92,7 @@ Use the complete command printed by `caphe doctor` to enable `audit --ai --ai-se
 
 | Symptom | Check |
 | --- | --- |
-| `scanner executable not found` | Run `caphe setup --install`, then `caphe tools doctor`. |
+| `scanner executable not found` | Run `caphe setup --install`, then `caphe system tools doctor`. |
 | Grype database is stale or fails to load | Run `caphe doctor --fix` or `caphe setup --install`; both refresh the database when Grype is selected or installed. For persistent corruption, run `grype db delete` then `grype db update` (requires network). Repeated hydration/migration errors may need an upstream fix and a reviewed pin update. |
 | Lock validation fails | Recompile after changing the workflow or adapter contract. Locks are tamper-evident. |
 | A required task is skipped | Inspect the execution manifest for a failed dependency. Optional dependencies must be declared in both `needs` and `optionalNeeds`. |

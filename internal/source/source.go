@@ -2,6 +2,7 @@ package source
 
 import (
 	"archive/zip"
+	"context"
 	"fmt"
 	"io"
 	"os"
@@ -41,9 +42,19 @@ func Prepare(target string) (Prepared, error) {
 }
 
 func PrepareWithLimits(target string, limits Limits) (Prepared, error) {
+	return PrepareContextWithLimits(context.Background(), target, "", limits)
+}
+
+func PrepareContextWithLimits(ctx context.Context, target, gitRef string, limits Limits) (Prepared, error) {
 	limits = normalizeLimits(limits)
 	if target == "" {
 		target = "."
+	}
+	if strings.HasPrefix(target, "https://") || strings.HasPrefix(target, "http://") {
+		return prepareGit(ctx, target, gitRef, limits)
+	}
+	if gitRef != "" {
+		return Prepared{}, fmt.Errorf("--ref requires an HTTPS Git URL target")
 	}
 	abs, err := filepath.Abs(target)
 	if err != nil {
