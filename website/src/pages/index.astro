@@ -23,15 +23,15 @@ const integrations = [
   { icon: ShieldCheck, name: 'Kubescape', category: 'Kubernetes', status: 'available', text: 'Kubernetes posture findings normalized from SARIF.' }
 ];
 ---
-<BaseLayout title="Caphe — CPU-Native Compiled Security Workflows" description="Caphe is an open-source Go security framework combining deterministic scanners, compiled workflows, evidence-aware analysis, and optional CPU-only AI inference.">
+<BaseLayout title="Caphe — Scan repositories and investigate findings" description="Caphe scans local directories, ZIP archives, and HTTPS Git repositories with open source security tools and produces evidence-backed reports.">
   <section class="hero">
     <div class="grid-bg" aria-hidden="true"></div>
     <div class="hero-inner">
       <div class="hero-copy">
         <img class="hero-logo" src={href('/caphe-logo.png')} alt="Caphe" width="1024" height="379" />
         <a class="eyebrow" href={href('/roadmap/')}><span>v0.1 development snapshot</span><ArrowRight size={14}/></a>
-        <h1>Security intelligence.<br/><em>Compiled for any CPU.</em></h1>
-        <p>Caphe combines deterministic security tooling, evidence-aware analysis, and optional local language models into portable, reproducible security workflows.</p>
+        <h1>Scan a repository.<br/><em>Understand what needs fixing.</em></h1>
+        <p>Give Caphe a directory, ZIP, or HTTPS Git URL. It runs available security scanners and returns one report with findings, evidence, and scanner coverage. Optional local AI explanations remain unverified hypotheses.</p>
         <div class="cta-row">
           <a class="button primary" href={href('/docs/getting-started/')}>Get Started <ArrowRight size={17}/></a>
           <a class="button secondary" href="https://github.com/andrew-ships-stuff/caphe"><GitFork size={17}/> View on GitHub</a>

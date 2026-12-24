@@ -56,14 +56,14 @@ func acquireGit(ctx context.Context, spec Source, limits source.Limits, maxArchi
 		return "", nil, fmt.Errorf("Git server did not resolve the requested immutable commit")
 	}
 	archive := filepath.Join(root, "source.zip")
-	if err := archiveDirectory(repo, archive, limits, maxArchiveBytes); err != nil {
+	if err := ArchiveDirectory(repo, archive, limits, maxArchiveBytes); err != nil {
 		cleanup()
 		return "", nil, err
 	}
 	return archive, cleanup, nil
 }
 
-func archiveDirectory(root, destination string, limits source.Limits, maxArchiveBytes int64) error {
+func ArchiveDirectory(root, destination string, limits source.Limits, maxArchiveBytes int64) error {
 	file, err := os.OpenFile(destination, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
 	if err != nil {
 		return err
