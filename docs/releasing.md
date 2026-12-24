@@ -4,6 +4,10 @@ Every push to `main` creates a `vMAJOR.MINOR.PATCH` tag and starts the release w
 
 After the regular release is published, the separate standalone workflow builds macOS and Linux archives for amd64 and arm64. Each embeds checksum-pinned scanners and model weights plus an active Grype database chosen by the pinned Grype executable. The database's exact URL, build time, and SHA-256 are preserved in `ASSET_MANIFEST.json`; the workflow verifies its archive checksum before building. The archive also carries third-party license texts. Standalone artifacts are not used by the Homebrew formula. A database snapshot can age out after five days, so consumers must refresh it for later dependency scans.
 
+Each standalone archive is built and smoke tested on a runner matching its OS and architecture. The package job extracts the archive, checks its manifest, logs its checksum and size, and runs an offline scanner-only audit. Publication and provenance attestation start only after all four package jobs succeed. The rule pack is checked against positive and negative fixtures with the checksum-pinned Opengrep 2.2.0 engine in each package job. These tests do not exercise an offline model start, corrupt-cache repair, or a database that has aged beyond Grype's validity window; verify those cases separately before claiming a broader first-run guarantee.
+
+Review the selected Grype snapshot's upstream data rights and attributions before publishing a standalone release. [The current review inventory](standalone-data-review.md) records unresolved feeds and proposes an immutable snapshot lock. The build currently selects the freshest compatible database and records its identity afterward; its published checksum alone does not complete the upstream rights review.
+
 ## Version selection
 
 The version workflow reads every commit message since the previous release. Use a `Semver: major`, `Semver: minor`, or `Semver: patch` trailer, or the equivalent `[major]`, `[minor]`, or `[patch]` marker. Major takes precedence over minor, and minor takes precedence over patch across a multi-commit merge.

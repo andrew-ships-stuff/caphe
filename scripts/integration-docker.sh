@@ -21,6 +21,34 @@ esac
 api_ip=$(docker inspect --format '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "$api")
 docker exec "$api" timeout 5 bash -c "echo > /dev/tcp/$api_ip/8787"
 for worker in $workers; do
+  [[ "$(docker inspect --format '{{.HostConfig.ReadonlyRootfs}}' "$worker")" == true ]] || {
+    echo "Worker root filesystem is writable" >&2
+    exit 1
+  }
+  [[ "$(docker inspect --format '{{json .HostConfig.CapDrop}}' "$worker")" == *ALL* ]] || {
+    echo "Worker retains container capabilities" >&2
+    exit 1
+  }
+  [[ "$(docker inspect --format '{{.HostConfig.Memory}}' "$worker")" -gt 0 && "$(docker inspect --format '{{.HostConfig.NanoCpus}}' "$worker")" -gt 0 ]] || {
+    echo "Worker lacks memory or CPU limits" >&2
+    exit 1
+  }
+  [[ "$(docker exec "$worker" id -u)" == 65532 ]] || {
+    echo "Worker is not running as the dedicated non-root user" >&2
+    exit 1
+  }
+  docker exec "$worker" sh -c 'test ! -e /run/secrets/caphe-auth && test ! -e /root/.aws/credentials && test ! -e /home/caphe/.aws/credentials' || {
+    echo "Worker can access a control-plane secret or host credential path" >&2
+    exit 1
+  }
+  if docker exec "$worker" sh -c 'touch /etc/caphe-isolation-probe' >/dev/null 2>&1; then
+    echo "Worker can write outside its scratch and data mounts" >&2
+    exit 1
+  fi
+  docker exec "$worker" sh -c 'touch /tmp/caphe-isolation-probe && rm /tmp/caphe-isolation-probe' || {
+    echo "Worker scratch directory is not writable" >&2
+    exit 1
+  }
   set +e
   docker exec "$worker" timeout 5 bash -c "echo > /dev/tcp/$api_ip/8787"
   status=$?

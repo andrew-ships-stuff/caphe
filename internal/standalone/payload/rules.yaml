@@ -1,7 +1,25 @@
 rules:
-  - id: caphe.demo.command-injection
-    message: User-controlled shell execution can allow command injection.
+  - id: caphe.go.shell-command
+    message: A shell runs a command string; check whether untrusted input can reach it.
     severity: ERROR
     languages: [go]
     patterns:
       - pattern: exec.Command("sh", "-c", $CMD)
+  - id: caphe.go.tls-verification-disabled
+    message: TLS certificate verification is disabled for this client.
+    severity: ERROR
+    languages: [go]
+    patterns:
+      - pattern: 'tls.Config{..., InsecureSkipVerify: true, ...}'
+  - id: caphe.python.shell-command
+    message: A Python subprocess runs through a shell; check command input.
+    severity: ERROR
+    languages: [python]
+    patterns:
+      - pattern: 'subprocess.run(..., shell=True, ...)'
+  - id: caphe.javascript.tls-verification-disabled
+    message: TLS certificate verification is disabled for this request.
+    severity: ERROR
+    languages: [javascript]
+    patterns:
+      - pattern: 'rejectUnauthorized: false'
