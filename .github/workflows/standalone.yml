@@ -11,6 +11,8 @@ on:
       - 'scripts/embed-standalone/**'
       - 'internal/standalone/**'
       - 'internal/adapters/**'
+      - 'internal/cli/**'
+      - 'internal/cluster/**'
       - 'internal/inference/**'
       - 'internal/workflow/bundled/standalone.yaml'
 
@@ -66,6 +68,19 @@ jobs:
           dist/package/caphe-standalone version
           dist/package/caphe-standalone --data-dir "$RUNNER_TEMP/caphe" audit examples/vulnerable-go --workflow caphe:standalone --ai=false --json > "$RUNNER_TEMP/audit.json"
           jq -e '.status == "succeeded" and .coverage.complete == true' "$RUNNER_TEMP/audit.json"
+      - name: Smoke test offline worker model startup
+        if: matrix.goos == 'linux' && matrix.goarch == 'amd64'
+        shell: bash
+        run: |
+          set +e
+          timeout 30s dist/package/caphe-standalone --data-dir "$RUNNER_TEMP/standalone-worker" cluster worker --ai-parallel=1 > "$RUNNER_TEMP/worker.log" 2>&1
+          result=$?
+          set -e
+          if [[ "$result" -ne 124 ]]; then
+            cat "$RUNNER_TEMP/worker.log"
+            exit 1
+          fi
+          test -s "$RUNNER_TEMP/standalone-worker/models/1adf0b11065d8ad2e8123ea110d1ec956dab4ab038eab665614adba04b6c3370.gguf"
       - name: Attest standalone archive
         if: startsWith(github.ref, 'refs/tags/v')
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
