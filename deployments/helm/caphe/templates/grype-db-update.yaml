@@ -1,0 +1,54 @@
+{{- if .Values.grypeDB.enabled }}
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: {{ include "caphe.name" . }}-grype-db-update
+  labels:
+    {{- include "caphe.labels" . | nindent 4 }}
+spec:
+  schedule: {{ .Values.grypeDB.schedule | quote }}
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 2
+  jobTemplate:
+    spec:
+      ttlSecondsAfterFinished: 86400
+      backoffLimit: 2
+      template:
+        metadata:
+          labels:
+            {{- include "caphe.labels" . | nindent 12 }}
+            app.kubernetes.io/component: grype-db-update
+        spec:
+          restartPolicy: OnFailure
+          serviceAccountName: {{ include "caphe.name" . }}
+          automountServiceAccountToken: false
+          securityContext:
+            fsGroup: 65532
+            seccompProfile: {type: RuntimeDefault}
+          containers:
+            - name: grype
+              image: "{{ include "caphe.clusterImage" . }}"
+              imagePullPolicy: {{ .Values.image.pullPolicy }}
+              command: [/opt/caphe/bin/grype]
+              args: [db, update]
+              env:
+                - {name: GRYPE_DB_CACHE_DIR, value: "/var/lib/caphe/cluster/grype-db"}
+                - {name: GRYPE_CHECK_FOR_APP_UPDATE, value: "false"}
+              resources:
+                {{- toYaml .Values.grypeDB.resources | nindent 16 }}
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                runAsNonRoot: true
+                runAsUser: 65532
+                capabilities: {drop: ["ALL"]}
+              volumeMounts:
+                - {name: data, mountPath: /var/lib/caphe/cluster}
+                - {name: tmp, mountPath: /tmp}
+          volumes:
+            - name: data
+              persistentVolumeClaim: {claimName: {{ include "caphe.name" . }}-data}
+            - name: tmp
+              emptyDir: {sizeLimit: 2Gi}
+{{- end }}

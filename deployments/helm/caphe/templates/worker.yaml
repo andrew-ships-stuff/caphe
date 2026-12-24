@@ -25,7 +25,7 @@ spec:
         seccompProfile: {type: RuntimeDefault}
       containers:
         - name: caphe
-          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          image: "{{ include "caphe.clusterImage" . }}"
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           args:
             - cluster
@@ -39,6 +39,7 @@ spec:
             - {name: SYFT_CHECK_FOR_APP_UPDATE, value: "false"}
             - {name: GRYPE_CHECK_FOR_APP_UPDATE, value: "false"}
             - {name: GRYPE_DB_AUTO_UPDATE, value: "false"}
+            - {name: GRYPE_DB_CACHE_DIR, value: "/var/lib/caphe/cluster/grype-db"}
           resources:
             {{- toYaml .Values.worker.resources | nindent 12 }}
           securityContext:

@@ -82,13 +82,16 @@ The named queue volume survives stack removal.
 ## 2. Docker Compose
 
 ```bash
-make deploy-compose               # builds images, then compose up -d --no-build
+make deploy-compose               # builds images, refreshes Grype DB, then starts services
 curl --fail http://127.0.0.1:8787/healthz
 curl --fail http://127.0.0.1:3000/healthz   # workbench at http://127.0.0.1:3000
 make integration-docker-compose-tests
 ```
 
-The API and workbench bind host loopback; workers have no network. This uses a separate queue
+The API and workbench bind host loopback; workers have no network. The one-shot
+Grype updater uses the shared volume and has outbound network access. Run it at
+least daily with `docker compose -p caphe-local-compose -f deployments/docker/compose.yaml run --rm --no-deps grype-db-update`.
+This uses a separate queue
 volume from Swarm, so both can run concurrently. Each AI worker uses about 1.35 GiB
 at idle in the verified environment. Budget additional memory for scanners.
 
@@ -158,8 +161,10 @@ the same job to about one second. Workers now set `SYFT_CHECK_FOR_APP_UPDATE=fal
 `GRYPE_CHECK_FOR_APP_UPDATE=false`, and `GRYPE_DB_AUTO_UPDATE=false` in all three
 deployments. See the [Syft configuration reference](https://oss.anchore.com/docs/reference/syft/configuration/)
 and [Grype configuration reference](https://oss.anchore.com/docs/reference/grype/configuration/).
-A usable offline Grype database must be provisioned separately; this image does
-not include one, so dependency vulnerability coverage remains incomplete. Opengrep
+The image does not include a Grype database. The Compose deployment now refreshes
+one before starting workers; the Helm chart offers a daily updater CronJob.
+Enable that CronJob and run a bootstrap Job before relying on Grype coverage.
+Opengrep
 is absent and is reported as skipped. We also observed that a README-only scan
 produces a Syft SBOM without a `components` array, which the current adapter rejects;
 that parser limitation is separate from deployment readiness. The integration

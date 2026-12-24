@@ -171,11 +171,13 @@ Audits enable the pinned, bounded CPU model by default and report accepted hypot
 `caphe cluster` exposes the same scanner-driven audit engine through an authenticated API and horizontally scalable workers. Development deployments are included for Docker Compose and Kubernetes:
 
 ```bash
-docker compose -f deployments/docker/compose.yaml up --build --scale worker=3
+make deploy-compose
 helm upgrade --install caphe deployments/helm/caphe --set auth.existingSecret=caphe-auth
 ```
 
-See [docs/cluster.md](docs/cluster.md) for authentication, storage, network isolation, submission, and current scalability boundaries. Cluster workers run inference by default from a pre-provisioned, digest-verified model cache and never download weights; `--ai=false` selects scanner-only workers.
+See [docs/cluster.md](docs/cluster.md) for authentication, storage, network isolation, submission, and current scalability boundaries. Cluster workers run inference by default from a pre-provisioned, digest-verified model cache and never download weights; `--ai=false` selects scanner-only workers. Model output remains a hypothesis under operator-set budgets.
+
+For AWS, see [docs/aws.md](docs/aws.md) for a single EC2 host with Compose, EKS with EFS, and ECS Fargate with EFS. These paths include deployment templates and the required storage, network, image, and credential setup.
 
 ## GitHub CI for other repositories
 

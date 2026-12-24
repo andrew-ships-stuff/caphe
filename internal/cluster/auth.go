@@ -1,6 +1,7 @@
 package cluster
 
 import (
+	"bytes"
 	"crypto/subtle"
 	"encoding/json"
 	"fmt"
@@ -34,7 +35,15 @@ func LoadAuthenticator(path string, insecure bool) (*Authenticator, error) {
 		return nil, err
 	}
 	defer file.Close()
-	decoder := json.NewDecoder(file)
+	return decodeAuthenticator(file)
+}
+
+func LoadAuthenticatorJSON(data []byte) (*Authenticator, error) {
+	return decodeAuthenticator(bytes.NewReader(data))
+}
+
+func decodeAuthenticator(reader io.Reader) (*Authenticator, error) {
+	decoder := json.NewDecoder(reader)
 	decoder.DisallowUnknownFields()
 	var config authFile
 	if err := decoder.Decode(&config); err != nil {
