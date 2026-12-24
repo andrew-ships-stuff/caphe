@@ -37,7 +37,7 @@ Compilation enforces:
 
 - Arbitrary executable/command configuration keys (any key containing `command` or `executable`, case-insensitive), control characters, unknown adapter settings, missing dependencies, cycles, negative resources, retries over five, and timeouts over one hour are rejected.
 - Dependency lists and tasks are sorted into canonical order; `optionalNeeds` must also appear in `needs`.
-- Task outputs may be referenced as `${tasks.<id>.outputs.<field>}`; references are validated at compile time.
+- Task outputs may be referenced as `${tasks.<id>.outputs.<field>}`. The reference must be the entire value, the producer must be a required dependency, and the consumer key and output type must match. The current artifact binding is `scanner.grype`'s `input` from `scanner.syft`'s `sbom`; a missing required producer blocks the consumer.
 - External tool versions for `scanner.*` tasks are recorded as `detected-and-recorded-at-execution` rather than pinned inside the lock.
 
 Each adapter also carries a small typed I/O contract recorded in the lock (for example `scanner.syft` outputs `sbom`, `scanner.grype` consumes an `sbom_artifact` input, `core.correlate` maps normalized findings to an `evidence` graph).
@@ -56,7 +56,7 @@ Workflows resolve as a file path or `caphe:<name>` against the embedded bundle i
 
 ## Lockfiles
 
-`caphe compile WORKFLOW -o lock.json` emits the canonical lock (`caphe.dev/lock/v1alpha1`), and `caphe validate lock.json` revalidates it:
+`caphe compile WORKFLOW -o lock.json` emits the canonical lock (`caphe.dev/lock/v1alpha2`), and `caphe validate lock.json` revalidates it. Recompile older `v1alpha1` locks; their artifact handoff was not bound to the declared reference.
 
 - `schemaVersion`, workflow metadata, target, policies, and canonical task order.
 - Per task: adapter ID, pinned `adapterVersion`, sorted `needs`/`optionalNeeds`, `optional`, `with`, runtime policy (default timeout 300s, maximum 3600s; retries 0–5; backoff default 250ms), resources, external-version recording, and I/O schemas.
@@ -68,4 +68,4 @@ Workflows resolve as a file path or `caphe:<name>` against the embedded bundle i
 
 ## Execution
 
-The current executor does not yet resume a previous execution checkpoint. Re-running a lock creates a new execution record, while raw identical artifacts deduplicate by digest. See [architecture.md](architecture.md) for DAG scheduling semantics and [cli.md](cli.md) for the `compile`/`validate`/`run`/`scan` command surface.
+Task status and its normalized findings are committed in one SQLite transaction after the raw artifact is written. An orphaned artifact is not a completed task. `caphe workflow run LOCKFILE --target DIR --resume EXECUTION_ID` resumes a named local execution. It first verifies the same lock and a bounded snapshot of target paths, file modes, symlink targets, and file bytes. A changed or unmeasurable target refuses resume. A succeeded Syft or Gitleaks task is reused only when its executable bytes and dependency artifact identities still match and its cached artifact passes SHA-256 verification. Core tasks can be reused under the same target/dependency checks. Other scanners, including Grype with its independently changing vulnerability database and Opengrep with potentially external rules, rerun conservatively. Failed, skipped, and running tasks rerun. The manifest marks reused tasks and counts new attempts on rerun. Keep the state directory outside the target so state writes do not change the target snapshot. Raw identical artifacts deduplicate by digest. See [architecture.md](architecture.md) for DAG scheduling semantics and [cli.md](cli.md) for the command surface.

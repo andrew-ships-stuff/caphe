@@ -205,7 +205,10 @@ func (s *Scanner) args(target string, cfg map[string]any, inputs map[string]stri
 		return []string{"scan", ".", "-o", format}, nil
 	case "scanner.grype":
 		input := "."
-		if v := inputs["sbom"]; v != "" {
+		if _, hasReference := cfg["input"]; hasReference && inputs["input"] == "" {
+			return nil, fmt.Errorf("required Grype input artifact is unavailable")
+		}
+		if v := inputs["input"]; v != "" {
 			input = "sbom:" + v
 		}
 		return []string{input, "-o", "json"}, nil

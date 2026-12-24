@@ -9,7 +9,7 @@ Every command accepts two global persistent flags:
 
 Managed scanner tools are discovered in `$CAPHE_TOOL_BIN`, otherwise `${XDG_CACHE_HOME:-$HOME/.cache}/caphe/bin`, which Caphe adds to `PATH` at startup when missing. Errors print `caphe: <message>` to stderr and exit 1; success exits 0. The process handles SIGINT/SIGTERM through a cancellation context.
 
-Current development version: `Version = "0.1.0-dev"` (`caphe version`), compiler `0.1.0`, SQLite schema version 1.
+Current development version: `Version = "0.1.0-dev"` (`caphe version`), compiler `0.1.0`, SQLite schema version 2.
 
 ## Setup and diagnostics
 
@@ -56,6 +56,10 @@ Initializes local state and adds only missing repository security configuration.
 ### `caphe version`
 
 Prints the Caphe version, compiler version, Go runtime, OS, and architecture.
+
+### `caphe system tls-probe HOST:PORT`
+
+Measures one TLS hop with normal certificate and hostname validation. `--require-pq` requires an observed hybrid ML-KEM key exchange; `--classical-only` offers only X25519/P-256 to test fallback. `--server-name` sets SNI and the validated hostname, and `--ca-file` adds a trusted PEM CA. Run against each TLS terminator separately; this command does not probe an HTTP backend hidden behind a load balancer.
 
 ## Auditing
 
@@ -111,6 +115,7 @@ Executes a compiled lock deterministically against a target.
 | --- | --- | --- |
 | `--target` | `.` | repository target |
 | `--concurrency` | `runtime.NumCPU()` | maximum concurrent tasks |
+| `--resume EXECUTION_ID` | unset | resume this local execution after verifying the lock, target snapshot, tool identity, and cached artifacts; unverifiable scanners rerun |
 
 Prints the execution manifest (execution id, target, per-task status/findings/duration) even when the run errors, then exits 1 on failure. Writes SQLite rows and per-task raw artifacts under `<data-dir>/artifacts`.
 

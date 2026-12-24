@@ -18,6 +18,14 @@ const Version = "0.1.0"
 var idPattern = regexp.MustCompile(`^[a-z][a-z0-9_-]{0,63}$`)
 var referencePattern = regexp.MustCompile(`^\$\{tasks\.([a-z][a-z0-9_-]{0,63})\.outputs\.([a-z][a-zA-Z0-9_-]{0,63})\}$`)
 
+func ParseReference(value string) (taskID, output string, ok bool) {
+	m := referencePattern.FindStringSubmatch(value)
+	if m == nil {
+		return "", "", false
+	}
+	return m[1], m[2], true
+}
+
 type GateResult struct {
 	Name   string `json:"name"`
 	Status string `json:"status"`
@@ -104,7 +112,7 @@ func (c *Compiler) Compile(w *workflow.Workflow) (*Plan, error) {
 	}
 	sort.Slice(tasks, func(i, j int) bool { return tasks[i].ID < tasks[j].ID })
 	p := &Plan{
-		SchemaVersion: "caphe.dev/lock/v1alpha1", Workflow: w.Metadata, Target: w.Spec.Target,
+		SchemaVersion: "caphe.dev/lock/v1alpha2", Workflow: w.Metadata, Target: w.Spec.Target,
 		Policies: w.Spec.Policies, Tasks: tasks, PolicyVersion: "builtin-v1", CompilerVersion: Version,
 		Gates: []GateResult{
 			{Name: "security", Status: "passed", Detail: "allowlist and bounded-operation checks passed"},
@@ -133,8 +141,8 @@ func Digest(p *Plan) (string, error) {
 }
 
 func ValidateLock(p *Plan, registry *adapters.Registry) error {
-	if p.SchemaVersion != "caphe.dev/lock/v1alpha1" {
-		return fmt.Errorf("unsupported schemaVersion %q", p.SchemaVersion)
+	if p.SchemaVersion != "caphe.dev/lock/v1alpha2" {
+		return fmt.Errorf("unsupported schemaVersion %q; recompile the workflow", p.SchemaVersion)
 	}
 	want, err := Digest(p)
 	if err != nil {
@@ -273,8 +281,12 @@ func validateReferences(tasks []workflow.Task) error {
 	}
 	for _, t := range tasks {
 		needs := map[string]bool{}
+		optionalNeeds := map[string]bool{}
 		for _, n := range t.Needs {
 			needs[n] = true
+		}
+		for _, n := range t.OptionalNeeds {
+			optionalNeeds[n] = true
 		}
 		for key, value := range t.With {
 			s, ok := value.(string)
@@ -292,9 +304,18 @@ func validateReferences(tasks []workflow.Task) error {
 			if !needs[m[1]] {
 				return fmt.Errorf("task %q references %q without declaring it in needs", t.ID, m[1])
 			}
+			if optionalNeeds[m[1]] {
+				return fmt.Errorf("task %q configuration %q references optional dependency %q", t.ID, key, m[1])
+			}
 			_, outputs := schemasFor(producer.Uses)
-			if _, ok := outputs[m[2]]; !ok {
+			outputType, ok := outputs[m[2]]
+			if !ok {
 				return fmt.Errorf("task %q references unknown output %q from %q", t.ID, m[2], m[1])
+			}
+			inputs, _ := schemasFor(t.Uses)
+			inputType, ok := inputs[key]
+			if !ok || inputType != outputType || inputType != "sbom_artifact" {
+				return fmt.Errorf("task %q configuration %q cannot accept %s output %q from %q", t.ID, key, outputType, m[2], m[1])
 			}
 		}
 	}
@@ -306,7 +327,7 @@ func schemasFor(uses string) (map[string]string, map[string]string) {
 	outputs := map[string]string{"raw": "artifact", "findings": "finding_list"}
 	switch uses {
 	case "scanner.syft":
-		outputs["sbom"] = "cyclonedx_or_syft_json"
+		outputs["sbom"] = "sbom_artifact"
 	case "scanner.grype":
 		inputs["input"] = "sbom_artifact"
 	case "core.normalize":

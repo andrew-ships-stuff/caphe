@@ -19,3 +19,21 @@ Important limitations:
 - Scan failures remain failed tasks; unavailable optional tools are skipped. Audit coverage must be considered alongside findings. An incomplete scan with zero findings is not a clean bill of health.
 
 Run Caphe in a nonprivileged container or dedicated sandbox when scanning hostile repositories. Do not mount a container engine socket or grant cluster-admin.
+
+## TLS and post-quantum measurement
+
+Use `caphe system tls-probe HOST:PORT --json` to measure the TLS version, negotiated key-exchange group, and leaf certificate signature at a specific endpoint. Add `--require-pq` to fail unless the observed group is a hybrid ML-KEM group. Run a second probe with `--classical-only` to check the classical client path. `--ca-file` adds a trusted private CA, while normal certificate and hostname validation remain enabled. For a load balancer, the result describes the client-to-balancer hop only. Identify the TLS terminator before interpreting it.
+
+The connection inventory for a deployment must be measured per hop:
+
+| Hop | Typical termination | What to verify |
+| --- | --- | --- |
+| Browser or CLI to workbench ingress/ALB | Ingress or ALB | Certificate chain, hostname, TLS policy, negotiated group for a capable client and a classical client. Browsers may negotiate differently from this Go probe. |
+| Ingress/ALB to workbench/API | Workbench/API currently serve HTTP | Private network and transport policy; edge TLS does not establish backend TLS. |
+| API to an allowed Git host | Remote Git HTTPS host | Host certificate and negotiated group on the actual outbound route. |
+| Grype database updater to its source | Remote HTTPS host | Host certificate and negotiated group on the actual updater route. |
+| API and worker to shared storage | Local volume or EFS | Filesystem access and, for EFS, mount transport encryption and IAM separately from HTTP TLS. Workers do not have an HTTP worker channel. |
+
+Go's TLS client can offer hybrid key exchange by default, but the peer chooses the actual group. A hybrid exchange protects that TLS hop's key agreement; a conventional RSA/ECDSA certificate remains conventional authentication. The probe does not establish post-quantum authentication, browser behavior, or bundle provenance. Bundle SHA-256 detects changed download bytes but does not authenticate a signer. See [Go TLS](https://pkg.go.dev/crypto/tls) and [AWS ALB TLS policies](https://docs.aws.amazon.com/elasticloadbalancing/latest/application/describe-ssl-policies.html) for current implementation and policy details.
+
+An optional signed-bundle design would need a canonical versioned manifest binding the redacted bundle digest, job, tenant, workflow digest, source identity, schema, and signing key ID. The trusted publisher would keep the signing key outside workers, define rotation and revocation, and reject unsigned or invalid signatures when a tenant requires them. Signing would attest provenance under that key, not the correctness of scanner findings. No signing key or signed-bundle mode is configured today.

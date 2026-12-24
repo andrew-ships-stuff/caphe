@@ -21,7 +21,9 @@ func (s *Store) Put(data []byte) (string, string, error) {
 		return "", "", fmt.Errorf("create artifact directory: %w", err)
 	}
 	if _, err := os.Stat(path); err == nil {
-		return digest, path, nil
+		if _, err := s.VerifiedPath(digest); err == nil {
+			return digest, path, nil
+		}
 	}
 	tmp, err := os.CreateTemp(dir, ".artifact-*")
 	if err != nil {
@@ -55,4 +57,16 @@ func (s *Store) Get(digest string) ([]byte, error) {
 		return nil, fmt.Errorf("invalid digest")
 	}
 	return os.ReadFile(filepath.Join(s.root, "sha256", digest[7:9], digest[7:]))
+}
+
+func (s *Store) VerifiedPath(digest string) (string, error) {
+	data, err := s.Get(digest)
+	if err != nil {
+		return "", err
+	}
+	sum := sha256.Sum256(data)
+	if "sha256:"+hex.EncodeToString(sum[:]) != digest {
+		return "", fmt.Errorf("artifact digest mismatch")
+	}
+	return filepath.Join(s.root, "sha256", digest[7:9], digest[7:]), nil
 }

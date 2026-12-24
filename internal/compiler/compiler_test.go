@@ -109,3 +109,50 @@ spec:
 		t.Fatalf("expected reference error, got %v", err)
 	}
 }
+
+func TestTypedReferences(t *testing.T) {
+	r := adapters.NewRegistry(adapters.NewScanner("scanner.syft", "syft"), adapters.NewScanner("scanner.grype", "grype"))
+	base := `apiVersion: caphe.dev/v1alpha1
+kind: SecurityWorkflow
+metadata: {name: test, version: "1"}
+spec:
+  target: {type: repository}
+  tasks:
+    - {id: one, uses: scanner.syft, optional: true}
+    - {id: two, uses: scanner.syft, optional: true}
+    - id: consume
+      uses: scanner.grype
+      needs: [one, two]
+      with: {input: "${tasks.one.outputs.sbom}"}
+`
+	cases := []struct {
+		name, src, want string
+	}{
+		{"valid", base, ""},
+		{"wrong type", strings.Replace(base, "outputs.sbom", "outputs.findings", 1), "cannot accept"},
+		{"wrong key", strings.Replace(base, "with: {input:", "with: {source:", 1), "cannot accept"},
+		{"optional edge", strings.Replace(base, "needs: [one, two]", "needs: [one, two]\n      optionalNeeds: [one]", 1), "optional dependency"},
+		{"interpolation", strings.Replace(base, "${tasks.one.outputs.sbom}", "prefix-${tasks.one.outputs.sbom}", 1), "invalid or interpolated"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			w, err := workflow.Parse([]byte(tc.src))
+			if err != nil {
+				t.Fatal(err)
+			}
+			p, err := New(r).Compile(w)
+			if tc.want == "" {
+				if err != nil {
+					t.Fatal(err)
+				}
+				if p.SchemaVersion != "caphe.dev/lock/v1alpha2" {
+					t.Fatalf("schema version = %q", p.SchemaVersion)
+				}
+				return
+			}
+			if err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Fatalf("got %v, want %q", err, tc.want)
+			}
+		})
+	}
+}
