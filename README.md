@@ -171,11 +171,11 @@ docker compose -f deployments/docker/compose.yaml up --build --scale worker=3
 helm upgrade --install caphe deployments/helm/caphe --set auth.existingSecret=caphe-auth
 ```
 
-See [docs/cluster.md](docs/cluster.md) for authentication, storage, network isolation, submission, and current scalability boundaries. Cluster workers intentionally disable inference today; adding service-side CPU inference requires server-owned model, digest, and budget policy.
+See [docs/cluster.md](docs/cluster.md) for authentication, storage, network isolation, submission, and current scalability boundaries. Cluster workers run inference by default from a pre-provisioned, digest-verified model cache and never download weights; `--ai=false` selects scanner-only workers.
 
 ## GitHub CI for other repositories
 
-Caphe ships a reusable composite Action and a fork-safe two-workflow review pattern. See [CI_SETUP_FOR_NEW_REPOS.md](CI_SETUP_FOR_NEW_REPOS.md) for complete copy/paste analyzer and trusted-publisher workflows, required permissions, branch-protection guidance, optional bounded CPU inference, and the pinned upgrade procedure. The consumer template currently uses `caphe:git-security` for GitHub Actions scanning; it does not claim the full local `caphe audit .` scanner suite.
+Caphe ships a reusable composite Action and a fork-safe two-workflow review pattern. See [docs/github-ci.md](docs/github-ci.md) for complete copy/paste analyzer and trusted-publisher workflows, required permissions, branch-protection guidance, optional bounded CPU inference, and the pinned upgrade procedure. The consumer template currently uses `caphe:git-security` for GitHub Actions scanning; it does not claim the full local `caphe audit .` scanner suite.
 
 ## Five-minute local demo
 
@@ -286,6 +286,16 @@ caphe findings list --json   # structured findings
 ```
 
 `caphe report` defaults to a readable table. Use `--format json`, `--format sarif`, or `--format html` for report artifacts; `caphe report --json` also selects JSON when no explicit format is supplied.
+
+## Documentation
+
+Full documentation lives in [docs/](docs/) and is published to the [GitHub wiki](https://github.com/andrew-ships-stuff/caphe/wiki): every merge to `main` syncs the two automatically, and `make wiki-sync` performs a manual sync.
+
+- [Getting started](docs/getting-started.md) — install, first audit, demo fixture
+- [Command reference](docs/cli.md) — every command and flag
+- [Audit bundles](docs/audit.md) · [Workflows and lockfiles](docs/workflows.md) · [Scanner adapters](docs/adapters.md) · [Architecture](docs/architecture.md)
+- [CPU inference](docs/inference.md) · [Cluster execution](docs/cluster.md) · [Local deployments](docs/deployments.md) (including the [workbench](docs/deployments.md#workbench))
+- [GitHub CI for other repositories](docs/github-ci.md) · [Security model](docs/security.md) · [Releasing](docs/releasing.md) · [Roadmap](docs/roadmap.md)
 
 ## License
 
