@@ -30,7 +30,7 @@ func TestDoctorSuggestionsOfferManagedFixAndDayOneAudit(t *testing.T) {
 		{ID: "scanner.gitleaks", Error: "not found"},
 		{ID: "scanner.opengrep", Available: true},
 	}
-	suggestions := doctorSuggestions(tools, inferenceReport{})
+	suggestions := doctorSuggestions(tools, inferenceReport{}, grypeDatabaseReport{})
 	text := suggestionText(suggestions)
 	for _, wanted := range []string{"caphe doctor --fix", "caphe audit .", "caphe results findings list", "--ai-serve", dogfoodModelDigest} {
 		if !strings.Contains(text, wanted) {
@@ -101,4 +101,11 @@ func suggestionText(suggestions []doctorSuggestion) string {
 		builder.WriteString(strings.Join(suggestion.Commands, "\n"))
 	}
 	return builder.String()
+}
+
+func TestDoctorSuggestionsWithoutDatabaseReport(t *testing.T) {
+	suggestions := doctorSuggestions(nil, inferenceReport{RuntimeAvailable: true})
+	if !strings.Contains(suggestionText(suggestions), "caphe audit .") {
+		t.Fatal("doctor suggestions omitted the first audit")
+	}
 }
