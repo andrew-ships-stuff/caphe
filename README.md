@@ -72,6 +72,8 @@ Audit bundles include scanner coverage, deterministic remediation groups, and AI
 
 For a source checkout, `make build` produces the lightweight development binary; `make build-release` embeds the verified native runtime for the current platform. `make install` uses that bundled build. Published releases embed a platform-specific runtime for macOS, Linux, and Windows on amd64 and arm64.
 
+`make build-standalone` produces `bin/caphe-standalone` for the host macOS or Linux architecture. This separate, roughly 1.4 GB binary embeds checksum-verified Opengrep, Syft, Grype, Gitleaks, Poutine, the native CPU runtime, the verified Qwen model, one Caphe-owned Opengrep rule, and a dated Grype vulnerability database. The build downloads and verifies the pinned executables and model, then records the selected database URL, build date, and SHA-256 in its asset manifest. At runtime it extracts tools and data to a private cache; it does not install them system-wide. Its default `caphe:standalone` workflow uses the local rule and records `network: disabled`; Caphe does not OS-enforce scanner network isolation. The rule detects one Go command-injection pattern, so this initial rule set has narrow SAST coverage. A Grype database older than five days becomes invalid and the dependency task may be skipped; `caphe-standalone tools db-update` explicitly downloads a fresh database. Published standalone archives are separate from the ordinary release and include third-party license texts and an asset manifest.
+
 ## Current working scope
 
 - Go CLI: `version`, `doctor`, `init`, hardware inspection, tool discovery, workflow validation/compilation/lock validation, scan/run/audit, cluster service and workers, findings, graph queries, reports, and optional AI analysis.
@@ -116,6 +118,8 @@ caphe tools doctor
 ```
 
 The default managed set is Opengrep, Poutine, Syft, Grype, Gitleaks, `llama.cpp`, and the repository companion actionlint. The default cache is `${XDG_CACHE_HOME:-$HOME/.cache}/caphe`; set `CAPHE_CACHE` or pass `scripts/install-tools.sh --bin-dir PATH` to choose another location. Add its `bin` directory to `PATH` to invoke Caphe. Removing that dedicated directory removes the managed binaries. Caphe does not install system packages or request elevated privileges. Use `make build` to build only Caphe without downloading tools. Opengrep's default `p/security-audit` ruleset still requires network access; the offline cluster image does not bundle those rules.
+
+For a one-file executable with the five default scanners and offline first-run data on macOS or Linux, use `make build-standalone`. The generated file is `bin/caphe-standalone`; the normal `make build` output remains small. Standalone archives contain their own license notices. The optional OPA, OSV-Scanner, Checkov, and Kubescape adapters still use installed tools when selected in a custom workflow.
 
 Installing Grype does not refresh or repair its vulnerability database. If an audit skips Grype because its database is stale, run `grype db update` using the managed binary (by default, `${XDG_CACHE_HOME:-$HOME/.cache}/caphe/bin/grype`). If database corruption persists, `grype db delete` followed by `grype db update` rebuilds the local database; the update requires network access. A repeated hydration/migration failure may require an upstream Grype fix and a separately reviewed version/checksum pin update. Do not disable database age validation to make the scan pass.
 

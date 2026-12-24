@@ -96,6 +96,7 @@ Every external binary/model is pinned with an explicit version **and** sha256. N
 | Asset | Version | Pin location |
 |---|---|---|
 | poutine | 1.1.4 | `scripts/install-tools.sh` (upstream checksums) |
+| opengrep (standalone only) | 2.2.0 | `scripts/embed-standalone/main.go` (per-platform release SHA-256) |
 | actionlint | 1.7.8 | `scripts/install-tools.sh` (upstream checksums) |
 | syft | 1.57.1 | `scripts/install-tools.sh` (hardcoded per-platform sha256) |
 | grype | 0.121.3 | `scripts/install-tools.sh` (hardcoded per-platform sha256) |
@@ -103,6 +104,7 @@ Every external binary/model is pinned with an explicit version **and** sha256. N
 | Opengrep | 2.2.0 | `scripts/install-tools.sh` (upstream release asset SHA-256) |
 | llama.cpp (`llama-server`) | b12359 | `scripts/install-tools.sh` **must match** `managedLlamaPinnedVersion` in `internal/inference/serve.go` |
 | AI dogfood model | Qwen2.5-1.5B-Instruct Q4_K_M | `.github/workflows/caphe-pr.yml` `ai-model-url` + `ai-model-digest` |
+| Grype standalone database | active v6 snapshot | `scripts/embed-standalone/main.go` selects via pinned Grype and verifies the published SHA-256; the release manifest records its URL, build time, and digest |
 | GitHub Actions | pinned by commit SHA | `.github/workflows/*.yml` (Dependabot bumps these) |
 | Go deps | — | `go.mod`/`go.sum` (Dependabot) |
 

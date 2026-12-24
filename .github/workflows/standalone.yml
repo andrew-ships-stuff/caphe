@@ -1,0 +1,87 @@
+name: Standalone distribution
+
+on:
+  workflow_call:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/standalone.yml'
+      - '.github/workflows/release.yml'
+      - 'Makefile'
+      - 'scripts/embed-standalone/**'
+      - 'internal/standalone/**'
+      - 'internal/adapters/**'
+      - 'internal/inference/**'
+      - 'internal/workflow/bundled/standalone.yaml'
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    name: Standalone ${{ matrix.goos }}/${{ matrix.goarch }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(github.event_name == 'pull_request' && '[{"goos":"linux","goarch":"amd64"}]' || '[{"goos":"darwin","goarch":"amd64"},{"goos":"darwin","goarch":"arm64"},{"goos":"linux","goarch":"amd64"},{"goos":"linux","goarch":"arm64"}]') }}
+    permissions:
+      contents: write
+      attestations: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: '1.27.x'
+          cache: true
+      - name: Prepare verified assets and build
+        shell: bash
+        env:
+          GOOS: ${{ matrix.goos }}
+          GOARCH: ${{ matrix.goarch }}
+          CGO_ENABLED: '0'
+        run: |
+          mkdir -p dist/package
+          env -u GOOS -u GOARCH go run ./scripts/embed-runtime -target "$GOOS/$GOARCH"
+          env -u GOOS -u GOARCH go run ./scripts/embed-standalone -target "$GOOS/$GOARCH"
+          ldflags='-s -w'
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            sed -i 's/^const Version = /var Version = /' internal/cli/root.go
+            grep -q '^var Version = ' internal/cli/root.go
+            ldflags="$ldflags -X github.com/andrew-ships-stuff/caphe/internal/cli.Version=${GITHUB_REF_NAME#v}"
+          fi
+          go build -tags bundled,standalone -trimpath -ldflags="$ldflags" -o dist/package/caphe-standalone ./cmd/caphe
+          cp LICENSE README.md packaging/standalone/THIRD_PARTY_NOTICES.md dist/package/
+          cp -R packaging/standalone/licenses dist/package/
+          cp internal/standalone/payload/manifest.json dist/package/ASSET_MANIFEST.json
+          version=dev
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then version="$GITHUB_REF_NAME"; fi
+          tar -C dist/package -czf "dist/caphe-standalone_${version}_${GOOS}_${GOARCH}.tar.gz" .
+      - name: Smoke test Linux executable
+        if: matrix.goos == 'linux' && matrix.goarch == 'amd64'
+        run: |
+          dist/package/caphe-standalone version
+          dist/package/caphe-standalone --data-dir "$RUNNER_TEMP/caphe" audit examples/vulnerable-go --workflow caphe:standalone --ai=false --json > "$RUNNER_TEMP/audit.json"
+          jq -e '.status == "succeeded" and .coverage.complete == true' "$RUNNER_TEMP/audit.json"
+      - name: Attest standalone archive
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: dist/caphe-standalone_*.tar.gz
+      - name: Publish standalone archive
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$GITHUB_REF_NAME" dist/caphe-standalone_*.tar.gz --clobber
+      - name: Upload test archive
+        if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: caphe-standalone-${{ matrix.goos }}-${{ matrix.goarch }}
+          path: dist/caphe-standalone_*.tar.gz
+          if-no-files-found: error
+          retention-days: 3

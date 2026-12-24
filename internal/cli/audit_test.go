@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/andrew-ships-stuff/caphe/internal/standalone"
+
 	"github.com/andrew-ships-stuff/caphe/internal/audit"
 	capheruntime "github.com/andrew-ships-stuff/caphe/internal/runtime"
 )
@@ -63,7 +65,11 @@ func TestAuditProgressGrypeDatabaseRecovery(t *testing.T) {
 				Uses: "scanner.grype", Status: capheruntime.StatusSkipped, Error: reason,
 			}})
 			got := output.String()
-			if !strings.Contains(got, "grype db update") || !strings.Contains(got, "grype db delete") || strings.Contains(got, "setup --install") {
+			if standalone.Available() {
+				if !strings.Contains(got, "caphe tools db-update") {
+					t.Fatalf("incorrect standalone database guidance: %s", got)
+				}
+			} else if !strings.Contains(got, "grype db update") || !strings.Contains(got, "grype db delete") || strings.Contains(got, "setup --install") {
 				t.Fatalf("incorrect database recovery guidance: %s", got)
 			}
 		})

@@ -9,6 +9,7 @@ import (
 
 	"github.com/andrew-ships-stuff/caphe/internal/audit"
 	capheruntime "github.com/andrew-ships-stuff/caphe/internal/runtime"
+	"github.com/andrew-ships-stuff/caphe/internal/standalone"
 	"github.com/spf13/cobra"
 )
 
@@ -64,7 +65,7 @@ func (a *app) auditCmd() *cobra.Command {
 		}
 		return a.print(map[string]any{"bundle": output, "sarif": sarifOutput, "markdown": markdownOutput, "html": htmlOutput, "digest": bundle.Digest, "status": bundle.Status, "coverage": bundle.Coverage, "metrics": bundle.Metrics, "synthesis": bundle.Synthesis != nil, "ai": bundle.AI})
 	}}
-	command.Flags().StringVar(&workflowRef, "workflow", "caphe:default", "workflow YAML or caphe:<bundled-name>; default aggregates opengrep, syft, grype, gitleaks, and poutine with graceful degradation")
+	command.Flags().StringVar(&workflowRef, "workflow", defaultAuditWorkflow, "workflow YAML or caphe:<bundled-name>; default aggregates opengrep, syft, grype, gitleaks, and poutine with graceful degradation")
 	command.Flags().StringVar(&gitRef, "ref", "", "full commit SHA for an HTTPS Git target (defaults to its current HEAD)")
 	command.Flags().StringVarP(&output, "output", "o", "caphe-audit.json", "bundle JSON output (empty skips)")
 	command.Flags().StringVar(&sarifOutput, "sarif-output", "caphe-audit.sarif", "SARIF output (empty skips)")
@@ -151,6 +152,9 @@ func (a *app) auditProgress(target, workflow string) audit.ProgressFunc {
 func scannerFailureSuggestion(task capheruntime.TaskResult) string {
 	reason := strings.ToLower(task.Error)
 	if task.Uses == "scanner.grype" && (strings.Contains(reason, "failed to load vulnerability db") || strings.Contains(reason, "current database is invalid")) {
+		if standalone.Available() {
+			return "run caphe tools db-update to refresh the standalone Grype database"
+		}
 		return "run the managed grype db update; for persistent corruption, run grype db delete then grype db update; repeated migration failures may require an upstream fix"
 	}
 	return scannerInstallSuggestion(task.Uses)

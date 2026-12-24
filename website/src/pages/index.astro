@@ -9,7 +9,7 @@ const principles = [
   { icon: Cpu, title: 'CPU-native', text: 'Release binaries include the pinned native runtime. CPU inference is enabled by default, shares model weights across concurrent reviews, and stays local.' },
   { icon: Workflow, title: 'Deterministic by design', text: 'Compile validated YAML into a content-addressed lock, then execute a fixed dependency graph.' },
   { icon: ShieldCheck, title: 'Evidence over assumptions', text: 'Preserve raw scanner output, normalize provenance, and keep hypotheses separate from confirmed observations.' },
-  { icon: Laptop, title: 'Portable foundations', text: 'Build targets cover macOS, Linux, and Windows. Self-hosted deployment templates cover Docker Compose, EKS, and ECS.' }
+  { icon: Laptop, title: 'Portable foundations', text: 'Standard builds cover macOS, Linux, and Windows. A separate macOS/Linux standalone build embeds five scanners and offline first-run data with narrow local SAST coverage. Self-hosted deployment templates cover Docker Compose, EKS, and ECS.' }
 ];
 const integrations = [
   { icon: ScanSearch, name: 'Opengrep', category: 'SAST', status: 'available', text: 'JSON scan output with source locations and complete result preservation.' },
