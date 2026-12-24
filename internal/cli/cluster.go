@@ -118,7 +118,7 @@ func (a *app) clusterServeCmd() *cobra.Command {
 	command.Flags().StringVar(&authFile, "auth-file", "", "JSON tenant token file")
 	command.Flags().StringVar(&authEnv, "auth-env", "", "name of environment variable containing tenant token JSON")
 	command.Flags().BoolVar(&insecure, "insecure-no-auth", false, "disable authentication on loopback only")
-	command.Flags().StringSliceVar(&workflowRefs, "workflow", []string{"caphe:default"}, "trusted workflow YAML, bundled reference, or compiled lock to register")
+	command.Flags().StringSliceVar(&workflowRefs, "workflow", []string{defaultAuditWorkflow}, "trusted workflow YAML, bundled reference, or compiled lock to register")
 	command.Flags().StringSliceVar(&gitHosts, "git-host", nil, "allowed HTTPS Git host (repeatable; none disables Git submissions)")
 	command.Flags().Int64Var(&maxCPU, "max-cpu-millis", 8000, "maximum admitted CPU request")
 	command.Flags().StringVar(&maxMemory, "max-memory", "16GiB", "maximum admitted memory request")

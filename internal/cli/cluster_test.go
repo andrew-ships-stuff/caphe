@@ -2,6 +2,17 @@ package cli
 
 import "testing"
 
+func TestClusterServeDefaultWorkflow(t *testing.T) {
+	a := &app{dataDir: t.TempDir()}
+	workflows, err := a.clusterServeCmd().Flags().GetStringSlice("workflow")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(workflows) != 1 || workflows[0] != defaultAuditWorkflow {
+		t.Fatalf("default workflows = %v, want [%s]", workflows, defaultAuditWorkflow)
+	}
+}
+
 func TestClusterSourceLimits(t *testing.T) {
 	for _, test := range []struct {
 		name        string
