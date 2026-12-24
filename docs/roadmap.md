@@ -25,6 +25,7 @@ Audit integrity now includes package-instance finding identities, scanner-respon
 - GitHub pull-request review: untrusted analysis plus trusted publish split, composite Action, and annotations ([github-ci.md](github-ci.md))
 - Security engineering workbench UI (`caphe ui`) with same-origin API proxy ([deployments.md](deployments.md#workbench))
 - Documentation-to-wiki publishing: `docs/` is the source of truth, synced automatically on merge and by `make wiki-sync` ([documentation.md](documentation.md))
+- Separate macOS/Linux standalone build embedding the five default scanners, one original Go Opengrep rule, a dated Grype database, llama.cpp, and the default Qwen model. Its SAST coverage is intentionally narrow.
 
 ## Next
 
@@ -40,7 +41,8 @@ Audit integrity now includes package-instance finding identities, scanner-respon
 - Remaining OS sandbox controls
 - Import/export
 - Pinned real-scanner CI for the newer adapters
-- Real-tool e2e on Windows (unit tests already run on the ubuntu/macos/windows matrix)
+- Real-tool e2e on Windows (unit tests already run on the Ubuntu/Windows matrix)
+- Broader Caphe-owned standalone rule pack, database refresh UX, and Windows standalone artifacts after complete pinned native scanner assets are available
 
 ## Later
 

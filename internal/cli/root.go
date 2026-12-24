@@ -24,6 +24,7 @@ import (
 	"github.com/andrew-ships-stuff/caphe/internal/project"
 	"github.com/andrew-ships-stuff/caphe/internal/reporting"
 	capheruntime "github.com/andrew-ships-stuff/caphe/internal/runtime"
+	"github.com/andrew-ships-stuff/caphe/internal/standalone"
 	"github.com/andrew-ships-stuff/caphe/internal/storage"
 	"github.com/andrew-ships-stuff/caphe/internal/workflow"
 	"github.com/spf13/cobra"
@@ -191,6 +192,14 @@ func (a *app) toolsCmd() *cobra.Command {
 		return a.print(items)
 	}
 	c.AddCommand(&cobra.Command{Use: "list", RunE: run}, &cobra.Command{Use: "doctor", RunE: run})
+	if standalone.Available() {
+		c.AddCommand(&cobra.Command{Use: "db-update", Short: "Download a fresh Grype database for this standalone build", RunE: func(cmd *cobra.Command, _ []string) error {
+			if err := standalone.UpdateGrypeDB(cmd.Context()); err != nil {
+				return err
+			}
+			return a.print("Grype database updated")
+		}})
+	}
 	return c
 }
 func (a *app) workflowsCmd() *cobra.Command {
