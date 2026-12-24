@@ -24,6 +24,7 @@ const (
 )
 
 var managedScannerTools = map[string]string{
+	"scanner.opengrep": "opengrep",
 	"scanner.gitleaks": "gitleaks",
 	"scanner.grype":    "grype",
 	"scanner.poutine":  "poutine",
@@ -112,9 +113,6 @@ func externalInstallCommands(missing []string) []string {
 		commands := []string{}
 		if len(brew) > 0 {
 			commands = append(commands, "brew install "+strings.Join(brew, " "))
-		}
-		if contains(missing, "opengrep") {
-			commands = append(commands, "open https://github.com/opengrep/opengrep/releases")
 		}
 		return commands
 	}
