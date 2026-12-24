@@ -12,7 +12,7 @@ Implemented:
 
 External output is capped at 64 MiB per invocation and stderr at 1 MiB. The raw output artifact is preserved only after a successful parse. The end-to-end workflow installs a checksum-verified, pinned Poutine release and scans the repository through the compiled executor.
 
-`scripts/install-tools.sh` manages only checksum-pinned tools in a Caphe-owned cache directory, defaulting to `${XDG_CACHE_HOME:-$HOME/.cache}/caphe/bin`. It does not mutate system package state. OPA, OSV-Scanner, Checkov, and Kubescape must currently be installed independently and discovered on `PATH`; actionlint is used as a repository/CI validation companion and is not exposed as a scanner adapter.
+`scripts/install-tools.sh` manages only checksum-pinned tools in a Caphe-owned cache directory, defaulting to `${XDG_CACHE_HOME:-$HOME/.cache}/caphe/bin`. It does not mutate system package state. Opengrep 2.2.0 is managed for macOS and Linux, but the default remote ruleset still needs network access. OPA, OSV-Scanner, Checkov, and Kubescape must currently be installed independently and discovered on `PATH`; actionlint is used as a repository/CI validation companion and is not exposed as a scanner adapter.
 
 | Adapter | Configuration | Output normalized by Caphe |
 | --- | --- | --- |

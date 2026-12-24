@@ -68,7 +68,7 @@ bash scripts/install-tools.sh --tools actionlint
 Real-tool e2e (requires managed tools installed first):
 
 ```bash
-make tools-install         # pinned poutine + actionlint; add: --tools syft,grype,gitleaks,llama.cpp
+make tools-install         # pinned poutine, actionlint, Opengrep, Syft, Grype, Gitleaks, llama.cpp
 make test-e2e-real
 ```
 
@@ -100,6 +100,7 @@ Every external binary/model is pinned with an explicit version **and** sha256. N
 | syft | 1.57.1 | `scripts/install-tools.sh` (hardcoded per-platform sha256) |
 | grype | 0.121.3 | `scripts/install-tools.sh` (hardcoded per-platform sha256) |
 | gitleaks | 8.30.1 | `scripts/install-tools.sh` (hardcoded per-platform sha256) |
+| Opengrep | 2.2.0 | `scripts/install-tools.sh` (upstream release asset SHA-256) |
 | llama.cpp (`llama-server`) | b12359 | `scripts/install-tools.sh` **must match** `managedLlamaPinnedVersion` in `internal/inference/serve.go` |
 | AI dogfood model | Qwen2.5-1.5B-Instruct Q4_K_M | `.github/workflows/caphe-pr.yml` `ai-model-url` + `ai-model-digest` |
 | GitHub Actions | pinned by commit SHA | `.github/workflows/*.yml` (Dependabot bumps these) |
