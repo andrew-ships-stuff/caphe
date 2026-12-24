@@ -1,9 +1,67 @@
 # Workflows and lockfiles
 
-The supported API is `caphe.dev/v1alpha1`, kind `SecurityWorkflow`, with a repository target and a non-empty task list. Task IDs are lowercase identifiers. `uses` must resolve to a statically registered adapter. Arbitrary executable and command configuration keys, control characters, unknown adapter settings, missing dependencies, cycles, negative resources, retries over five, and timeouts over one hour are rejected.
+## Workflow document
 
-Supported adapters are `scanner.opengrep`, `scanner.syft`, `scanner.grype`, `scanner.gitleaks`, `scanner.poutine`, `scanner.opa`, `scanner.osv`, `scanner.checkov`, `scanner.kubescape`, `core.normalize`, `core.correlate`, and `core.verify`. Scanner-specific accepted fields are intentionally narrow; inspect the examples and [adapters.md](adapters.md).
+The supported API is `caphe.dev/v1alpha1`, kind `SecurityWorkflow`, with a `repository` target and a non-empty task list. Task IDs and `metadata.name` must match `^[a-z][a-z0-9_-]{0,63}$`. `uses` must resolve to a statically registered adapter; dynamic plugin loading is intentionally unsupported.
 
-Compilation sorts tasks and dependency lists, pins adapter contract versions, records external-version detection requirements, and hashes canonical JSON with the digest field blank. Timestamps are not part of the lock. `caphe validate` recomputes the hash and rejects adapter-version drift.
+```yaml
+apiVersion: caphe.dev/v1alpha1
+kind: SecurityWorkflow
+metadata: {name: local-demo, version: "1.0.0"}
+spec:
+  target: {type: repository}
+  policies:
+    network: restricted
+    executeGeneratedCode: false
+    allowActiveTesting: false
+  defaults:            # optional; merged under per-task runtime settings
+    timeoutSeconds: 300
+  tasks:
+    - id: sast
+      uses: scanner.opengrep
+      with: {ruleset: .caphe/security.yaml}
+      optional: true
+    - id: normalize
+      uses: core.normalize
+      needs: [sast]
+      optionalNeeds: [sast]
+```
 
-The current executor does not yet resume a previous execution checkpoint. Re-running a lock creates a new execution record, while raw identical artifacts deduplicate by digest.
+Task fields: `id`, `uses`, `needs`, `optionalNeeds`, `optional`, `with`, `runtime` (timeout/retries/backoff), `resources`. Scanner-specific accepted fields are intentionally narrow; inspect the examples and [adapters.md](adapters.md).
+
+Compilation enforces:
+
+- Arbitrary executable/command configuration keys (any key containing `command` or `executable`, case-insensitive), control characters, unknown adapter settings, missing dependencies, cycles, negative resources, retries over five, and timeouts over one hour are rejected.
+- Dependency lists and tasks are sorted into canonical order; `optionalNeeds` must also appear in `needs`.
+- Task outputs may be referenced as `${tasks.<id>.outputs.<field>}`; references are validated at compile time.
+- External tool versions for `scanner.*` tasks are recorded as `detected-and-recorded-at-execution` rather than pinned inside the lock.
+
+Each adapter also carries a small typed I/O contract recorded in the lock (for example `scanner.syft` outputs `sbom`, `scanner.grype` consumes an `sbom_artifact` input, `core.correlate` maps normalized findings to an `evidence` graph).
+
+## Bundled workflows
+
+Workflows resolve as a file path or `caphe:<name>` against the embedded bundle in `internal/workflow/bundled/`:
+
+| Reference | Metadata | Tasks |
+| --- | --- | --- |
+| `caphe:default` | `baseline-appsec` 1.0.0 | `sast` (Opengrep, upstream `p/security-audit` ruleset), `sbom` (Syft, CycloneDX JSON), `dependencies` (Grype — `needs: [sbom]`, consuming `${tasks.sbom.outputs.sbom}`), `secrets` (Gitleaks), `git-workflows` (Poutine) — all `optional` — then `core.normalize` and `core.correlate`. Defaults: 300s task timeout, no retries. Missing scanners degrade to `skipped` tasks and the audit reports `incomplete` coverage. |
+| `caphe:demo-local` | `local-demo` 1.0.0 | required `sast` (Opengrep) + `sbom` (Syft), then normalize/correlate. Its Opengrep rule is stored with the target, so the demo fetches no ruleset. |
+| `caphe:git-security` | `git-workflow-security` 1.0.0 | required `git-workflows` (Poutine), then normalize/correlate. Used by the GitHub CI template in [github-ci.md](github-ci.md). |
+
+`caphe setup` writes a generated `selected-local-audit` workflow to `<data-dir>/workflows/selected.yaml` from the scanners you choose; later `caphe audit` runs use it unless `--workflow` overrides. `caphe workflows list` shows bundled and cwd-relative `workflows/*.yaml` definitions.
+
+## Lockfiles
+
+`caphe compile WORKFLOW -o lock.json` emits the canonical lock (`caphe.dev/lock/v1alpha1`), and `caphe validate lock.json` revalidates it:
+
+- `schemaVersion`, workflow metadata, target, policies, and canonical task order.
+- Per task: adapter ID, pinned `adapterVersion`, sorted `needs`/`optionalNeeds`, `optional`, `with`, runtime policy (default timeout 300s, maximum 3600s; retries 0–5; backoff default 250ms), resources, external-version recording, and I/O schemas.
+- Gate records: `security` and `syntax` are `passed` after compilation; `execution` and `accuracy` are explicitly `not_evaluated` (see [compiled-ai.md](compiled-ai.md)).
+- `policyVersion: builtin-v1` and the compiler version.
+- `digest`: SHA-256 over the canonical JSON with the digest field blank, prefixed `sha256:`. Timestamps are not part of the lock, so identical inputs produce identical digests.
+
+`caphe validate` rejects schema drift, digest mismatch, duplicate task IDs, unapproved adapters, and adapter contract-version drift (a lock compiled against an older adapter contract must be recompiled). Cluster submission accepts only pre-registered compiled workflow digests — clients cannot submit ad hoc scanner commands.
+
+## Execution
+
+The current executor does not yet resume a previous execution checkpoint. Re-running a lock creates a new execution record, while raw identical artifacts deduplicate by digest. See [architecture.md](architecture.md) for DAG scheduling semantics and [cli.md](cli.md) for the `compile`/`validate`/`run`/`scan` command surface.
