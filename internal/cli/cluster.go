@@ -184,10 +184,10 @@ func (a *app) clusterWorkerCmd() *cobra.Command {
 }
 
 func (a *app) clusterSubmitCmd() *cobra.Command {
-	var endpoint, token, gitURL, commit, archive, workflowDigest, memory, networkMode string
+	var endpoint, token, gitURL, commit, archive, workflowDigest, memory, networkMode, idempotencyKey string
 	var cpu float64
 	var timeout time.Duration
-	var wait bool
+	var wait, generateKey bool
 	command := &cobra.Command{Use: "submit", Short: "Submit an immutable Git commit or ZIP archive", RunE: func(cmd *cobra.Command, _ []string) error {
 		if (gitURL == "") == (archive == "") {
 			return fmt.Errorf("exactly one of --git or --archive is required")
@@ -218,7 +218,17 @@ func (a *app) clusterSubmitCmd() *cobra.Command {
 		if err != nil {
 			return err
 		}
-		job, err := client.Submit(cmd.Context(), sub, archive)
+		if generateKey {
+			if idempotencyKey != "" {
+				return fmt.Errorf("--generate-idempotency-key cannot be combined with --idempotency-key")
+			}
+			idempotencyKey, err = cluster.NewIdempotencyKey()
+			if err != nil {
+				return err
+			}
+			fmt.Fprintf(a.stderr, "Idempotency-Key: %s\n", idempotencyKey)
+		}
+		job, err := client.SubmitWithKey(cmd.Context(), sub, archive, idempotencyKey)
 		if err != nil {
 			return err
 		}
@@ -241,6 +251,8 @@ func (a *app) clusterSubmitCmd() *cobra.Command {
 	command.Flags().DurationVar(&timeout, "timeout", 30*time.Minute, "job timeout")
 	command.Flags().StringVar(&networkMode, "network", "disabled", "worker network mode: disabled or restricted")
 	command.Flags().BoolVar(&wait, "wait", false, "wait for the job to finish")
+	command.Flags().StringVar(&idempotencyKey, "idempotency-key", "", "stable key to recover a submission after a lost response")
+	command.Flags().BoolVar(&generateKey, "generate-idempotency-key", false, "generate and print a new key before submitting")
 	return command
 }
 

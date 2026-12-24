@@ -15,9 +15,10 @@ import (
 )
 
 func (a *app) clusterAuditCmd() *cobra.Command {
-	var endpoint, token, ref, digest, output, memory string
+	var endpoint, token, ref, digest, output, memory, idempotencyKey string
 	var cpu float64
 	var timeout time.Duration
+	var generateKey bool
 	command := &cobra.Command{Use: "audit TARGET", Args: cobra.ExactArgs(1), Short: "Submit a directory, ZIP, or Git URL and retrieve its verified audit", RunE: func(cmd *cobra.Command, args []string) error {
 		if cpu <= 0 || math.IsNaN(cpu) || math.IsInf(cpu, 0) || cpu > float64(math.MaxInt64)/1000 {
 			return fmt.Errorf("--cpu must be positive")
@@ -76,7 +77,17 @@ func (a *app) clusterAuditCmd() *cobra.Command {
 				}
 			}
 		}
-		job, err := client.Submit(cmd.Context(), sub, archive)
+		if generateKey {
+			if idempotencyKey != "" {
+				return fmt.Errorf("--generate-idempotency-key cannot be combined with --idempotency-key")
+			}
+			idempotencyKey, err = cluster.NewIdempotencyKey()
+			if err != nil {
+				return err
+			}
+			fmt.Fprintf(a.stderr, "Idempotency-Key: %s\n", idempotencyKey)
+		}
+		job, err := client.SubmitWithKey(cmd.Context(), sub, archive, idempotencyKey)
 		if err != nil {
 			return err
 		}
@@ -107,5 +118,7 @@ func (a *app) clusterAuditCmd() *cobra.Command {
 	command.Flags().Float64Var(&cpu, "cpu", 1, "requested CPU cores")
 	command.Flags().StringVar(&memory, "memory", "1GiB", "requested memory")
 	command.Flags().DurationVar(&timeout, "timeout", 30*time.Minute, "job timeout")
+	command.Flags().StringVar(&idempotencyKey, "idempotency-key", "", "stable key to recover a submission after a lost response")
+	command.Flags().BoolVar(&generateKey, "generate-idempotency-key", false, "generate and print a new key before submitting")
 	return command
 }

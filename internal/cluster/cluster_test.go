@@ -3,6 +3,7 @@ package cluster
 import (
 	"archive/zip"
 	"context"
+	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
@@ -157,6 +158,14 @@ spec: {target: {type: repository}, tasks: [{id: normalize, uses: core.normalize}
 	}
 	httpServer := httptest.NewServer(server.http.Handler)
 	defer httpServer.Close()
+	invalidKey := httptest.NewRequest(http.MethodPost, "/v1/jobs", strings.NewReader("{}"))
+	invalidKey.Header.Set("Authorization", "Bearer "+tokenA)
+	invalidKey.Header.Set("Idempotency-Key", "bad")
+	invalidResponse := httptest.NewRecorder()
+	server.http.Handler.ServeHTTP(invalidResponse, invalidKey)
+	if invalidResponse.Code != http.StatusBadRequest {
+		t.Fatalf("invalid key status=%d", invalidResponse.Code)
+	}
 	clientA, err := NewClient(httpServer.URL, tokenA)
 	if err != nil {
 		t.Fatal(err)
@@ -168,12 +177,31 @@ spec: {target: {type: repository}, tasks: [{id: normalize, uses: core.normalize}
 	if job.Tenant != "a" || job.Phase != PhaseQueued {
 		t.Fatalf("unexpected job: %#v", job)
 	}
+	keyedSource := zipFixture(t)
+	keyedSubmission := Submission{WorkflowDigest: plan.Digest, Source: Source{Kind: "archive"}, Limits: Limits{Network: "disabled"}}
+	keyed, err := clientA.SubmitWithKey(t.Context(), keyedSubmission, keyedSource, "test-retry-key")
+	if err != nil {
+		t.Fatal(err)
+	}
+	replayed, err := clientA.SubmitWithKey(t.Context(), keyedSubmission, keyedSource, "test-retry-key")
+	if err != nil || replayed.ID != keyed.ID {
+		t.Fatalf("replayed=%+v err=%v", replayed, err)
+	}
+	changed := keyedSubmission
+	changed.Limits.CPUMillis = 2000
+	if _, err := clientA.SubmitWithKey(t.Context(), changed, keyedSource, "test-retry-key"); err == nil || !strings.Contains(err.Error(), "conflicts") {
+		t.Fatalf("expected conflict, got %v", err)
+	}
 	clientB, err := NewClient(httpServer.URL, tokenB)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if _, err := clientB.Get(t.Context(), job.ID); err == nil || !strings.Contains(err.Error(), "job not found") {
 		t.Fatalf("cross-tenant access was not hidden: %v", err)
+	}
+	other, err := clientB.SubmitWithKey(t.Context(), keyedSubmission, keyedSource, "test-retry-key")
+	if err != nil || other.ID == keyed.ID {
+		t.Fatalf("cross-tenant key collision: %+v err=%v", other, err)
 	}
 }
 

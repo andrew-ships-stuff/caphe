@@ -2,6 +2,7 @@ package cluster
 
 import (
 	"crypto/rand"
+	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -37,12 +38,16 @@ func OpenStore(root string) (*Store, error) {
 	if err != nil {
 		return nil, err
 	}
-	for _, name := range []string{"jobs", "queue", "running", "workflows"} {
+	for _, name := range []string{"jobs", "queue", "running", "workflows", "keys", "key-locks"} {
 		if err := os.MkdirAll(filepath.Join(abs, name), 0o700); err != nil {
 			return nil, err
 		}
 	}
-	return &Store{root: abs}, nil
+	store := &Store{root: abs}
+	if err := store.ReconcileQueue(); err != nil {
+		return nil, err
+	}
+	return store, nil
 }
 
 func (s *Store) Root() string { return s.root }
@@ -96,6 +101,10 @@ func (s *Store) CreateJob(tenant string, sub Submission, archive io.Reader, netw
 	if err != nil {
 		return Job{}, err
 	}
+	return s.createJobWithID(id, tenant, sub, archive, "", networkEnforced)
+}
+
+func (s *Store) createJobWithID(id, tenant string, sub Submission, archive io.Reader, expectedDigest string, networkEnforced bool) (Job, error) {
 	dir := s.JobDir(id)
 	if err := os.Mkdir(dir, 0o700); err != nil {
 		return Job{}, err
@@ -112,7 +121,11 @@ func (s *Store) CreateJob(tenant string, sub Submission, archive io.Reader, netw
 		if err != nil {
 			return Job{}, err
 		}
-		_, copyErr := io.Copy(file, archive)
+		h := sha256.New()
+		_, copyErr := io.Copy(io.MultiWriter(file, h), archive)
+		if copyErr == nil {
+			copyErr = file.Sync()
+		}
 		closeErr := file.Close()
 		if copyErr != nil {
 			return Job{}, copyErr
@@ -120,13 +133,24 @@ func (s *Store) CreateJob(tenant string, sub Submission, archive io.Reader, netw
 		if closeErr != nil {
 			return Job{}, closeErr
 		}
+		if expectedDigest != "" && hex.EncodeToString(h.Sum(nil)) != expectedDigest {
+			return Job{}, fmt.Errorf("source snapshot changed during submission")
+		}
 		sub.Source.Archive = "source.zip"
 	}
 	job := Job{SchemaVersion: SchemaVersion, ID: id, Tenant: tenant, Submission: sub, Phase: PhaseQueued, CreatedAt: time.Now().UTC(), NetworkEnforced: networkEnforced}
 	if err := s.SaveJob(job); err != nil {
 		return Job{}, err
 	}
-	if err := os.WriteFile(filepath.Join(s.root, "queue", id), []byte{}, 0o600); err != nil {
+	marker, err := os.OpenFile(filepath.Join(s.root, "queue", id), os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
+	if err != nil {
+		return Job{}, err
+	}
+	if err := marker.Sync(); err != nil {
+		marker.Close()
+		return Job{}, err
+	}
+	if err := marker.Close(); err != nil {
 		return Job{}, err
 	}
 	failed = false
@@ -271,6 +295,7 @@ func (s *Store) Prune(retention time.Duration) error {
 		return err
 	}
 	cutoff := time.Now().Add(-retention)
+	pruned := map[string]bool{}
 	for _, entry := range entries {
 		if !entry.IsDir() || !validJobID(entry.Name()) {
 			continue
@@ -283,6 +308,28 @@ func (s *Store) Prune(retention time.Duration) error {
 		_ = os.Remove(filepath.Join(s.root, "running", job.ID))
 		if err := os.RemoveAll(s.JobDir(job.ID)); err != nil {
 			return err
+		}
+		pruned[job.ID] = true
+	}
+	if len(pruned) != 0 {
+		keys, err := os.ReadDir(filepath.Join(s.root, "keys"))
+		if err != nil {
+			return err
+		}
+		for _, entry := range keys {
+			if entry.IsDir() || filepath.Ext(entry.Name()) != ".json" {
+				continue
+			}
+			path := filepath.Join(s.root, "keys", entry.Name())
+			var record keyRecord
+			if err := readJSON(path, &record); err != nil {
+				return err
+			}
+			if pruned[record.JobID] {
+				if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
+					return err
+				}
+			}
 		}
 	}
 	return nil

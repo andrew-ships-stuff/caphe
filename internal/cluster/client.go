@@ -45,9 +45,28 @@ func isLoopbackHost(host string) bool {
 }
 
 func (c *Client) Submit(ctx context.Context, sub Submission, archivePath string) (Job, error) {
+	return c.SubmitWithKey(ctx, sub, archivePath, "")
+}
+
+func (c *Client) SubmitWithKey(ctx context.Context, sub Submission, archivePath, key string) (Job, error) {
+	if key != "" && !ValidIdempotencyKey(key) {
+		return Job{}, fmt.Errorf("invalid idempotency key")
+	}
 	if archivePath == "" {
+		data, err := json.Marshal(sub)
+		if err != nil {
+			return Job{}, err
+		}
+		req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.endpoint+"/v1/jobs", bytes.NewReader(data))
+		if err != nil {
+			return Job{}, err
+		}
+		req.Header.Set("Content-Type", "application/json")
+		if key != "" {
+			req.Header.Set("Idempotency-Key", key)
+		}
 		var out Job
-		if err := c.jsonRequest(ctx, http.MethodPost, "/v1/jobs", sub, &out); err != nil {
+		if err := c.do(req, &out); err != nil {
 			return Job{}, err
 		}
 		return out, nil
@@ -81,6 +100,9 @@ func (c *Client) Submit(ctx context.Context, sub Submission, archivePath string)
 		return Job{}, err
 	}
 	req.Header.Set("Content-Type", multipartWriter.FormDataContentType())
+	if key != "" {
+		req.Header.Set("Idempotency-Key", key)
+	}
 	var out Job
 	if err := c.do(req, &out); err != nil {
 		return Job{}, err

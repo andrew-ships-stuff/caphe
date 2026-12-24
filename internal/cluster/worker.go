@@ -100,16 +100,17 @@ func (w *Worker) Run(ctx context.Context) error {
 		group.Add(1)
 		go func(slot int) {
 			defer group.Done()
-			w.loop(ctx, fmt.Sprintf("%s-%d", w.config.ID, slot))
+			w.loop(ctx, fmt.Sprintf("%s-%d", w.config.ID, slot), slot == 0)
 		}(i)
 	}
 	group.Wait()
 	return nil
 }
 
-func (w *Worker) loop(ctx context.Context, workerID string) {
+func (w *Worker) loop(ctx context.Context, workerID string, reconcile bool) {
 	ticker := time.NewTicker(w.config.PollInterval)
 	defer ticker.Stop()
+	var lastReconcile time.Time
 	for {
 		if ctx.Err() != nil {
 			return
@@ -127,6 +128,12 @@ func (w *Worker) loop(ctx context.Context, workerID string) {
 			return
 		case <-ticker.C:
 			_ = w.config.Store.RequeueStale(w.config.LeaseTimeout)
+			if reconcile && time.Since(lastReconcile) >= time.Minute {
+				if err := w.config.Store.ReconcileQueue(); err != nil && w.config.Log != nil {
+					fmt.Fprintf(w.config.Log, "cluster queue reconciliation: %v\n", err)
+				}
+				lastReconcile = time.Now()
+			}
 		}
 	}
 }

@@ -122,6 +122,15 @@ func (s *Server) workflows(w http.ResponseWriter, _ *http.Request, _ string) {
 }
 
 func (s *Server) submit(w http.ResponseWriter, r *http.Request, tenant string) {
+	keys := r.Header.Values("Idempotency-Key")
+	key := ""
+	if len(keys) == 1 {
+		key = keys[0]
+	}
+	if len(keys) > 0 && (len(keys) != 1 || !ValidIdempotencyKey(key)) {
+		writeError(w, http.StatusBadRequest, "invalid Idempotency-Key")
+		return
+	}
 	var sub Submission
 	var archivePath string
 	var cleanup func()
@@ -175,6 +184,25 @@ func (s *Server) submit(w http.ResponseWriter, r *http.Request, tenant string) {
 			writeError(w, http.StatusBadRequest, "Git source cannot include an uploaded archive")
 			return
 		}
+		if key != "" {
+			job, err := s.config.Store.LookupGitJob(tenant, key, sub)
+			if err == nil {
+				writeJSON(w, http.StatusAccepted, job)
+				return
+			}
+			if errors.Is(err, ErrIdempotencyConflict) {
+				writeError(w, http.StatusConflict, "idempotency key conflicts with an existing submission")
+				return
+			}
+			if errors.Is(err, ErrIdempotencyBusy) {
+				writeError(w, http.StatusServiceUnavailable, "idempotency key is being processed; retry later")
+				return
+			}
+			if !errors.Is(err, ErrNotFound) {
+				writeError(w, http.StatusInternalServerError, "look up submission")
+				return
+			}
+		}
 		gitCtx, cancel := context.WithTimeout(r.Context(), s.config.GitTimeout)
 		defer cancel()
 		var err error
@@ -191,8 +219,28 @@ func (s *Server) submit(w http.ResponseWriter, r *http.Request, tenant string) {
 		return
 	}
 	defer file.Close()
-	job, err := s.config.Store.CreateJob(tenant, sub, file, s.config.NetworkEnforced)
+	var job Job
+	if key == "" {
+		job, err = s.config.Store.CreateJob(tenant, sub, file, s.config.NetworkEnforced)
+	} else {
+		var digest string
+		digest, err = SnapshotDigest(archivePath)
+		if err == nil {
+			_, err = file.Seek(0, io.SeekStart)
+		}
+		if err == nil {
+			job, err = s.config.Store.CreateJobIdempotent(tenant, key, sub, file, digest, s.config.NetworkEnforced)
+		}
+	}
 	if err != nil {
+		if errors.Is(err, ErrIdempotencyConflict) {
+			writeError(w, http.StatusConflict, "idempotency key conflicts with an existing submission")
+			return
+		}
+		if errors.Is(err, ErrIdempotencyBusy) {
+			writeError(w, http.StatusServiceUnavailable, "idempotency key is being processed; retry later")
+			return
+		}
 		writeError(w, http.StatusInternalServerError, "create job")
 		return
 	}

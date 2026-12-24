@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/andrew-ships-stuff/caphe/internal/source"
 )
@@ -106,6 +107,7 @@ func ArchiveDirectory(root, destination string, limits source.Limits, maxArchive
 		}
 		header.Name = filepath.ToSlash(rel)
 		header.Method = zip.Deflate
+		header.Modified = time.Date(1980, time.January, 1, 0, 0, 0, 0, time.UTC)
 		header.SetMode(0o600)
 		writer, err := zw.CreateHeader(header)
 		if err != nil {
