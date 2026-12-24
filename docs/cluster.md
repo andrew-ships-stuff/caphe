@@ -4,6 +4,18 @@
 
 ## Submission contract
 
+For a typical deployment with one registered workflow, the client can submit a local directory, ZIP, or HTTPS Git URL, wait for completion, download the verified bundle, and print its findings with one command:
+
+```bash
+caphe cluster audit ./repository --output caphe-audit.json
+caphe cluster audit https://github.com/example/repository.git --output caphe-audit.json
+caphe cluster audit ./repository --json --output caphe-audit.json
+```
+
+Use `--ref COMMIT_SHA` to pin a Git target. Without it, the client resolves the remote HEAD and sends that immutable commit to the API. The API must allow the Git host. If multiple workflows are registered, supply `--workflow-digest`. `--json` prints the verified bundle, including findings and coverage. A failed job returns an error; an incomplete audit remains a valid bundle with explicit scanner coverage.
+
+The lower-level job commands remain available:
+
 ```text
 caphe cluster submit \
   (--git URL --ref COMMIT_SHA | --archive FILE) \

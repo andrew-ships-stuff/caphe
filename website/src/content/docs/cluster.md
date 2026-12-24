@@ -5,6 +5,17 @@ description: Run immutable Caphe audit jobs through an authenticated API and off
 
 `caphe cluster` exposes the normal compiled workflow and digest-verified audit bundle through a control plane and scalable workers. A job accepts exactly one immutable source: an uploaded ZIP archive or an HTTPS Git repository plus a full commit SHA.
 
+For a service with one registered workflow, the common client path is:
+
+```bash
+caphe cluster audit ./repository --endpoint https://caphe.example.internal
+caphe cluster audit https://github.com/example/repository.git --endpoint https://caphe.example.internal --json
+```
+
+Set `CAPHE_CLUSTER_TOKEN` for authentication. This command submits the target, waits for completion, and downloads a verified bundle. `--json` prints its findings and scanner coverage. An HTTPS Git URL resolves to a full commit before submission; use `--ref COMMIT_SHA` to choose one explicitly. With multiple registered workflows, add `--workflow-digest`.
+
+The underlying job commands remain available:
+
 ```bash
 caphe cluster workflows
 

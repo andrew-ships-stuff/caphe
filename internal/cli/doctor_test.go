@@ -32,7 +32,7 @@ func TestDoctorSuggestionsOfferManagedFixAndDayOneAudit(t *testing.T) {
 	}
 	suggestions := doctorSuggestions(tools, inferenceReport{})
 	text := suggestionText(suggestions)
-	for _, wanted := range []string{"caphe doctor --fix", "caphe audit .", "caphe findings list", "--ai-serve", dogfoodModelDigest} {
+	for _, wanted := range []string{"caphe doctor --fix", "caphe audit .", "caphe results findings list", "--ai-serve", dogfoodModelDigest} {
 		if !strings.Contains(text, wanted) {
 			t.Fatalf("suggestions missing %q: %s", wanted, text)
 		}

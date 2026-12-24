@@ -22,7 +22,7 @@ import (
 
 func (a *app) clusterCmd() *cobra.Command {
 	command := &cobra.Command{Use: "cluster", Short: "Submit and execute bounded audits across Caphe workers"}
-	command.AddCommand(a.clusterServeCmd(), a.clusterWorkerCmd(), a.clusterSubmitCmd(), a.clusterGetCmd(), a.clusterDownloadCmd(), a.clusterWorkflowsCmd())
+	command.AddCommand(a.clusterAuditCmd(), a.clusterServeCmd(), a.clusterWorkerCmd(), a.clusterSubmitCmd(), a.clusterGetCmd(), a.clusterDownloadCmd(), a.clusterWorkflowsCmd())
 	return command
 }
 
