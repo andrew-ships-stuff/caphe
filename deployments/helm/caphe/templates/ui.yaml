@@ -27,7 +27,7 @@ spec:
         seccompProfile: {type: RuntimeDefault}
       containers:
         - name: ui
-          image: "{{ .Values.ui.image.repository }}:{{ .Values.ui.image.tag }}"
+          image: "{{ include "caphe.uiImage" . }}"
           imagePullPolicy: {{ .Values.ui.image.pullPolicy }}
           args: [ui, --listen=0.0.0.0:3000, "--api=http://{{ include "caphe.name" . }}:{{ .Values.service.port }}"]
           ports:

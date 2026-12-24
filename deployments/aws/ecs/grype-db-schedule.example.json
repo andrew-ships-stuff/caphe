@@ -1,0 +1,21 @@
+{
+  "Name": "caphe-grype-db-update",
+  "ScheduleExpression": "rate(1 day)",
+  "FlexibleTimeWindow": {"Mode": "OFF"},
+  "Target": {
+    "Arn": "ECS_CLUSTER_ARN",
+    "RoleArn": "SCHEDULER_ROLE_ARN",
+    "EcsParameters": {
+      "TaskDefinitionArn": "GRYPE_DB_TASK_DEFINITION_ARN",
+      "LaunchType": "FARGATE",
+      "TaskCount": 1,
+      "NetworkConfiguration": {
+        "awsvpcConfiguration": {
+          "Subnets": ["SUBNET_A", "SUBNET_B"],
+          "SecurityGroups": ["DB_UPDATE_SG"],
+          "AssignPublicIp": "DISABLED"
+        }
+      }
+    }
+  }
+}

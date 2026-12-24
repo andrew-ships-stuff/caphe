@@ -27,7 +27,7 @@ func (a *app) clusterCmd() *cobra.Command {
 }
 
 func (a *app) clusterServeCmd() *cobra.Command {
-	var listen, root, authFile, maxMemory string
+	var listen, root, authFile, authEnv, maxMemory string
 	var workflowRefs, gitHosts []string
 	var insecure, allowWorkerNetwork, networkEnforced bool
 	var maxCPU, maxFiles int64
@@ -62,7 +62,22 @@ func (a *app) clusterServeCmd() *cobra.Command {
 			}
 			fmt.Fprintf(a.stderr, "Registered workflow %s (%s)\n", plan.Workflow.Name, plan.Digest)
 		}
-		auth, err := cluster.LoadAuthenticator(authFile, insecure)
+		if authFile != "" && authEnv != "" {
+			return fmt.Errorf("choose exactly one of --auth-file or --auth-env")
+		}
+		if insecure && (authFile != "" || authEnv != "") {
+			return fmt.Errorf("--insecure-no-auth cannot be combined with authentication credentials")
+		}
+		var auth *cluster.Authenticator
+		if authEnv != "" {
+			value := os.Getenv(authEnv)
+			if value == "" {
+				return fmt.Errorf("authentication environment variable %q is empty", authEnv)
+			}
+			auth, err = cluster.LoadAuthenticatorJSON([]byte(value))
+		} else {
+			auth, err = cluster.LoadAuthenticator(authFile, insecure)
+		}
 		if err != nil {
 			return err
 		}
@@ -101,6 +116,7 @@ func (a *app) clusterServeCmd() *cobra.Command {
 	command.Flags().StringVar(&listen, "listen", "127.0.0.1:8787", "API listen address")
 	command.Flags().StringVar(&root, "root", defaultRoot, "shared cluster state directory")
 	command.Flags().StringVar(&authFile, "auth-file", "", "JSON tenant token file")
+	command.Flags().StringVar(&authEnv, "auth-env", "", "name of environment variable containing tenant token JSON")
 	command.Flags().BoolVar(&insecure, "insecure-no-auth", false, "disable authentication on loopback only")
 	command.Flags().StringSliceVar(&workflowRefs, "workflow", []string{"caphe:default"}, "trusted workflow YAML, bundled reference, or compiled lock to register")
 	command.Flags().StringSliceVar(&gitHosts, "git-host", nil, "allowed HTTPS Git host (repeatable; none disables Git submissions)")

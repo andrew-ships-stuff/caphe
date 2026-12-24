@@ -121,6 +121,7 @@ ui: build
 	./bin/caphe ui
 
 deploy-compose: images
+	docker compose -p $(CAPHE_COMPOSE_PROJECT) -f deployments/docker/compose.yaml run --rm --no-deps grype-db-update
 	docker compose -p $(CAPHE_COMPOSE_PROJECT) -f deployments/docker/compose.yaml up -d --no-build
 	@echo "workbench: http://127.0.0.1:3000  api: http://127.0.0.1:8787"
 	@echo "verify: make integration-docker-compose-tests (stop 'make ui' first if :3000 is taken)"

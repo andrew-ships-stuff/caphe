@@ -1,6 +1,7 @@
 image:
   repository: ghcr.io/andrew-ships-stuff/caphe-cluster
   tag: "0.1.0-dev"
+  digest: ""
   pullPolicy: IfNotPresent
 
 auth:
@@ -25,6 +26,13 @@ worker:
     requests: {cpu: "1", memory: 1Gi}
     limits: {cpu: "2", memory: 4Gi}
 
+grypeDB:
+  enabled: false
+  schedule: "0 3 * * *"
+  resources:
+    requests: {cpu: 100m, memory: 256Mi}
+    limits: {cpu: "1", memory: 2Gi}
+
 storage:
   size: 20Gi
   accessMode: ReadWriteMany
@@ -39,6 +47,7 @@ ui:
   image:
     repository: ghcr.io/andrew-ships-stuff/caphe-workbench
     tag: "0.1.0-dev"
+    digest: ""
     pullPolicy: IfNotPresent
   service:
     type: ClusterIP
