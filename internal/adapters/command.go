@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
 	"os/exec"
 )
 
@@ -36,12 +37,19 @@ func (w *limitedBuffer) Write(p []byte) (int, error) {
 }
 
 func RunCommand(ctx context.Context, dir, executable string, args []string, maxOutput int64) ([]byte, []byte, int, error) {
+	return RunCommandEnv(ctx, dir, executable, args, maxOutput, nil)
+}
+
+func RunCommandEnv(ctx context.Context, dir, executable string, args []string, maxOutput int64, env []string) ([]byte, []byte, int, error) {
 	if maxOutput <= 0 {
 		maxOutput = 64 << 20
 	}
 	stdout := &limitedBuffer{limit: maxOutput}
 	stderr := &limitedBuffer{limit: 1 << 20}
 	cmd := exec.CommandContext(ctx, executable, args...)
+	if len(env) > 0 {
+		cmd.Env = append(os.Environ(), env...)
+	}
 	cmd.Dir = dir
 	cmd.Stdin = bytes.NewReader(nil)
 	cmd.Stdout = stdout

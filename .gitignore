@@ -1,5 +1,9 @@
 /bin/
+/dist/
 /internal/native/payload/runtime.archive
+/internal/standalone/payload/*.archive
+/internal/standalone/payload/model.gguf
+/internal/standalone/payload/manifest.json
 /caphe
 /*.lock.json
 /caphe-report.*

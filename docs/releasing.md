@@ -2,6 +2,8 @@
 
 Every push to `main` creates a `vMAJOR.MINOR.PATCH` tag and starts the release workflow. The release cross-compiles macOS, Linux, and Windows archives for amd64 and arm64, publishes SHA-256 checksums and GitHub build-provenance attestations, and updates the Homebrew formula after the GitHub release succeeds.
 
+After the regular release is published, the separate standalone workflow builds macOS and Linux archives for amd64 and arm64. Each embeds checksum-pinned scanners and model weights plus an active Grype database chosen by the pinned Grype executable. The database's exact URL, build time, and SHA-256 are preserved in `ASSET_MANIFEST.json`; the workflow verifies its archive checksum before building. The archive also carries third-party license texts. Standalone artifacts are not used by the Homebrew formula. A database snapshot can age out after five days, so consumers must refresh it for later dependency scans.
+
 ## Version selection
 
 The version workflow reads every commit message since the previous release. Use a `Semver: major`, `Semver: minor`, or `Semver: patch` trailer, or the equivalent `[major]`, `[minor]`, or `[patch]` marker. Major takes precedence over minor, and minor takes precedence over patch across a multi-commit merge.

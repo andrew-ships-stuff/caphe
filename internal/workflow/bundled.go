@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"io/fs"
 	"strings"
+
+	"github.com/andrew-ships-stuff/caphe/internal/standalone"
 )
 
 //go:embed bundled/*.yaml
@@ -23,7 +25,10 @@ func BundledNames() ([]string, error) {
 	}
 	names := make([]string, 0, len(entries))
 	for _, entry := range entries {
-		names = append(names, strings.TrimSuffix(strings.TrimPrefix(entry, bundledPrefix), ".yaml"))
+		name := strings.TrimSuffix(strings.TrimPrefix(entry, bundledPrefix), ".yaml")
+		if name != "standalone" || standalone.Available() {
+			names = append(names, name)
+		}
 	}
 	return names, nil
 }
@@ -32,6 +37,9 @@ func LoadBundled(ref string) (*Workflow, error) {
 	name := strings.TrimPrefix(ref, "caphe:")
 	if name == "" || strings.ContainsAny(name, "/\\..\x00") {
 		return nil, fmt.Errorf("invalid bundled workflow name %q", ref)
+	}
+	if name == "standalone" && !standalone.Available() {
+		return nil, fmt.Errorf("bundled workflow %q requires a standalone build", name)
 	}
 	data, err := bundledFS.ReadFile(bundledPrefix + name + ".yaml")
 	if err != nil {

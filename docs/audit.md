@@ -46,7 +46,7 @@ The bundle is the canonical artifact. HTML, Markdown, and SARIF are views derive
 
 ## Offline boundary
 
-Caphe itself does not require a remote service, and HTML rendering makes no background requests. Individual scanners and scanner configuration can still introduce network access. In particular, the current default Opengrep configuration names the upstream `p/security-audit` ruleset. A fully offline distribution must replace that reference with a reviewed, versioned, digest-pinned rules bundle embedded in the Caphe release; it must not silently substitute an unreviewed ruleset.
+Caphe itself does not require a remote service, and HTML rendering makes no background requests. Individual scanners and scanner configuration can still introduce network access. The regular binary's `caphe:default` workflow names the upstream `p/security-audit` ruleset. The separate standalone binary defaults to `caphe:standalone`, which uses one original local Go rule and bundles its scanner executables, model, and a dated Grype database. Its SAST coverage is limited to the embedded rule. Grype retains its five-day database age validation; an old snapshot can make the dependency task incomplete. Run `caphe-standalone tools db-update` to explicitly fetch a fresh database when network access is available. Custom workflows and explicit model URLs can still request network resources.
 
 ## Related
 
