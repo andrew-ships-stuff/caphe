@@ -100,6 +100,8 @@ func (a *app) auditProgress(target, workflow string) audit.ProgressFunc {
 		mu.Lock()
 		defer mu.Unlock()
 		switch event.Kind {
+		case "coverage_preflight":
+			fmt.Fprintf(a.stdout, "Selected scanner coverage: %s\n", strings.Join(event.Selected, ", "))
 		case "task_started":
 			fmt.Fprintf(a.stdout, "→ Running %s...\n", auditTaskLabel(event.Task.Uses))
 		case "task_finished":

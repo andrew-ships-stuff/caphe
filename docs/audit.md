@@ -24,7 +24,7 @@ The default outputs are `caphe-audit.json`, `caphe-audit.sarif`, `caphe-audit.md
 
 | Field | Meaning |
 | --- | --- |
-| `status`, `coverage` | run status and scanner coverage: `complete` requires at least one succeeded scanner and zero unavailable or failed scanner tasks. Skipped scanners land in `unavailable`, failed ones in `failed`; either makes the audit `incomplete` while retaining all available evidence. |
+| `status`, `coverage` | run status and scanner coverage: `complete` requires at least one succeeded scanner and zero unavailable or failed scanner tasks. Skipped scanners land in `unavailable`, failed ones in `failed`; either makes the audit `incomplete` while retaining all available evidence. `coverage.scanners` records each selected scanner's outcome, inferred availability, observed version (or `unknown`), configured ruleset, finding count, and failure reason. Rule and vulnerability-data identity remains `unknown` when the runtime cannot verify it. |
 | `tasks` | per-task runtime results (status, findings, duration, errors) |
 | `findings`, `metrics` | normalized findings plus counts by severity, by tool, and model calls |
 | `groups` | deterministic, deduplicated remediation groups (package@version → fix versions, collapsed rule+location occurrences, tallied advisories with NVD/GitHub/OSV/Opengrep-registry links) |
@@ -34,6 +34,8 @@ The default outputs are `caphe-audit.json`, `caphe-audit.sarif`, `caphe-audit.md
 | `digest` | SHA-256 over the canonical bundle JSON with the digest field blank (`sha256:…`) |
 
 Reading a bundle back is strict: unknown fields, trailing content, an unsupported schema version, a missing digest, or a digest mismatch are all rejected.
+
+Human-readable audit progress lists the selected scanners before execution. A successful scanner with zero findings means it reported no findings in this snapshot; it does not establish broad language, ruleset, or dependency coverage. A missing optional scanner is skipped, while a scanner error (including expired Grype data or unavailable Opengrep rules) remains failed. In both cases, the audit coverage is incomplete. For a stale standalone Grype database, run `caphe-standalone tools db-update` when network access is available; for a regular installation, run `caphe doctor --fix` or `grype db update`.
 
 An existing bundle can be validated by its embedded digest and rendered again:
 
@@ -46,7 +48,7 @@ The bundle is the canonical artifact. HTML, Markdown, and SARIF are views derive
 
 ## Offline boundary
 
-Caphe itself does not require a remote service, and HTML rendering makes no background requests. Individual scanners and scanner configuration can still introduce network access. The regular binary's `caphe:default` workflow names the upstream `p/security-audit` ruleset. The separate standalone binary defaults to `caphe:standalone`, which uses one original local Go rule and bundles its scanner executables, model, and a dated Grype database. Its SAST coverage is limited to the embedded rule. Grype retains its five-day database age validation; an old snapshot can make the dependency task incomplete. Run `caphe-standalone tools db-update` to explicitly fetch a fresh database when network access is available. Custom workflows and explicit model URLs can still request network resources.
+Caphe itself does not require a remote service, and HTML rendering makes no background requests. Individual scanners and scanner configuration can still introduce network access. The regular binary's `caphe:default` workflow names the upstream `p/security-audit` ruleset. The separate standalone binary defaults to `caphe:standalone`, which uses four Caphe-owned local rules for selected Go, Python, and JavaScript patterns and bundles its scanner executables, model, and a dated Grype database. Its SAST coverage is limited to those embedded rules; see [standalone-rules.md](standalone-rules.md) for exact scope. Grype retains its five-day database age validation; an old snapshot can make the dependency task incomplete. Run `caphe-standalone tools db-update` to explicitly fetch a fresh database when network access is available. Custom workflows and explicit model URLs can still request network resources.
 
 ## Related
 

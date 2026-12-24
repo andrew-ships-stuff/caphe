@@ -205,12 +205,37 @@ shell and use the cluster CLI. The workbench endpoint ends in `/api`:
 ```bash
 export CAPHE_CLUSTER_TOKEN=YOUR_TENANT_TOKEN
 caphe cluster workflows --endpoint https://caphe.example.internal/api
-caphe cluster submit --git https://github.com/your-org/your-repo.git \
-  --endpoint https://caphe.example.internal/api
+caphe cluster audit ./repository --endpoint https://caphe.example.internal/api \
+  --output caphe-audit.json
+caphe report caphe-audit.json --format table
 ```
 
-The Git host must be on the API allowlist. For a local repository, use
-`caphe cluster submit --archive repository.zip --endpoint ...` or the workbench
-upload flow. Fetch the bundle and inspect its task statuses and coverage before
-interpreting findings. The direct `caphe cluster audit TARGET` convenience
-command is tracked in [the repository scan PR](https://github.com/andrew-ships-stuff/caphe/pull/38).
+`cluster audit` accepts a directory, ZIP, or HTTPS Git URL. For a Git source,
+use an immutable full commit when the exact revision matters:
+
+```bash
+caphe cluster audit https://github.com/your-org/your-repo.git \
+  --ref 0123456789abcdef0123456789abcdef01234567 \
+  --endpoint https://caphe.example.internal/api \
+  --output caphe-git-audit.json
+```
+
+The Git host must be on the API allowlist. The command waits for completion,
+downloads the bundle, and verifies its digest. Inspect task statuses and
+scanner coverage before interpreting findings. For separate submit/poll/download
+operations, see [cluster.md](cluster.md). A lost submission response can be
+recovered with the same `--idempotency-key`; use a fresh key for a new audit.
+
+## Deployment smoke record
+
+Run the same authenticated directory or ZIP scan and immutable Git scan on
+each deployment shape. Keep a record of the cluster and UI image digests,
+workflow digest, endpoint TLS certificate, updater job exit status, job IDs,
+bundle digests, scanner task states, and redacted logs. Then check tenant
+isolation, token rotation, worker restart with a queued job, and a failed
+Grype updater. Confirm that the worker cannot reach the internet: on EC2,
+inspect the running worker's `network_mode: none`; on EKS, test the chosen
+CNI's enforcement of the worker NetworkPolicy; on ECS, verify the worker task
+security group has only the intended EFS path. Remove test resources after
+recording results. The deployment manifests alone do not prove those network
+boundaries or a successful scan in an AWS account.

@@ -3,31 +3,80 @@ package audit
 import (
 	"strings"
 
+	"github.com/andrew-ships-stuff/caphe/internal/compiler"
 	capheruntime "github.com/andrew-ships-stuff/caphe/internal/runtime"
 )
 
-type Coverage struct {
-	Complete    bool     `json:"complete"`
-	Succeeded   []string `json:"succeeded"`
-	Unavailable []string `json:"unavailable"`
-	Failed      []string `json:"failed"`
+type ScannerCoverage struct {
+	TaskID            string                  `json:"taskId"`
+	Scanner           string                  `json:"scanner"`
+	Status            capheruntime.TaskStatus `json:"status"`
+	Availability      string                  `json:"availability"`
+	ToolVersion       string                  `json:"toolVersion"`
+	RuleDataIdentity  string                  `json:"ruleDataIdentity"`
+	ConfiguredRuleset string                  `json:"configuredRuleset,omitempty"`
+	Reason            string                  `json:"reason,omitempty"`
+	FindingCount      int                     `json:"findingCount"`
 }
 
-func scanCoverage(tasks []capheruntime.TaskResult) Coverage {
-	c := Coverage{Succeeded: []string{}, Unavailable: []string{}, Failed: []string{}}
+type Coverage struct {
+	Complete    bool              `json:"complete"`
+	Succeeded   []string          `json:"succeeded"`
+	Unavailable []string          `json:"unavailable"`
+	Failed      []string          `json:"failed"`
+	Scanners    []ScannerCoverage `json:"scanners,omitempty"`
+}
+
+func scanCoverage(plan *compiler.Plan, tasks []capheruntime.TaskResult) Coverage {
+	c := Coverage{Succeeded: []string{}, Unavailable: []string{}, Failed: []string{}, Scanners: []ScannerCoverage{}}
+	byID := make(map[string]capheruntime.TaskResult, len(tasks))
 	for _, task := range tasks {
-		if !strings.HasPrefix(task.Uses, "scanner.") {
+		byID[task.ID] = task
+	}
+	for _, selected := range plan.Tasks {
+		if !strings.HasPrefix(selected.Uses, "scanner.") {
 			continue
 		}
+		task, present := byID[selected.ID]
+		observed := ScannerCoverage{TaskID: selected.ID, Scanner: selected.Uses, Status: task.Status, Availability: "unknown", ToolVersion: "unknown", RuleDataIdentity: "unknown", FindingCount: task.FindingCount}
+		if !present {
+			observed.Status = capheruntime.StatusPending
+			observed.Reason = "no task result"
+		}
+		if task.ToolVersion != "" {
+			observed.ToolVersion = task.ToolVersion
+		}
+		if ruleset, ok := selected.With["ruleset"].(string); ok {
+			observed.ConfiguredRuleset = ruleset
+		}
+		if task.Status == capheruntime.StatusSucceeded {
+			observed.Availability = "available"
+		} else if task.ErrorClass == "tool_unavailable" {
+			observed.Availability = "unavailable"
+		}
+		if task.Error != "" {
+			observed.Reason = boundedCoverageReason(task.Error)
+		} else if task.ErrorClass != "" {
+			observed.Reason = task.ErrorClass
+		}
+		c.Scanners = append(c.Scanners, observed)
 		switch task.Status {
 		case capheruntime.StatusSucceeded:
-			c.Succeeded = append(c.Succeeded, task.ID)
+			c.Succeeded = append(c.Succeeded, selected.ID)
 		case capheruntime.StatusSkipped:
-			c.Unavailable = append(c.Unavailable, task.ID)
+			c.Unavailable = append(c.Unavailable, selected.ID)
 		default:
-			c.Failed = append(c.Failed, task.ID)
+			c.Failed = append(c.Failed, selected.ID)
 		}
 	}
 	c.Complete = len(c.Succeeded) > 0 && len(c.Unavailable) == 0 && len(c.Failed) == 0
 	return c
+}
+
+func boundedCoverageReason(value string) string {
+	runes := []rune(strings.TrimSpace(value))
+	if len(runes) > 512 {
+		return string(runes[:512])
+	}
+	return string(runes)
 }

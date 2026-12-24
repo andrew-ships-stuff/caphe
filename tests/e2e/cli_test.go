@@ -1,6 +1,7 @@
 package e2e
 
 import (
+	"archive/zip"
 	"encoding/json"
 	"os"
 	"os/exec"
@@ -263,7 +264,15 @@ printf '%s\n' '{"runs":[{"results":[{"ruleId":"untrusted-checkout-exec","level":
 	}
 	var bundle struct {
 		SchemaVersion string `json:"schemaVersion"`
-		Findings      []struct {
+		Coverage      struct {
+			Complete bool `json:"complete"`
+			Scanners []struct {
+				Status       string `json:"status"`
+				Availability string `json:"availability"`
+				ToolVersion  string `json:"toolVersion"`
+			} `json:"scanners"`
+		} `json:"coverage"`
+		Findings []struct {
 			Tool     string `json:"tool"`
 			Severity string `json:"severity"`
 		} `json:"findings"`
@@ -277,6 +286,14 @@ printf '%s\n' '{"runs":[{"results":[{"ruleId":"untrusted-checkout-exec","level":
 	}
 	if bundle.SchemaVersion != "caphe.dev/audit/bundle/v1alpha1" || bundle.Status != "succeeded" || len(bundle.Findings) != 5 || len(bundle.Recommendations) != 5 {
 		t.Fatalf("unexpected bundle: %s", data)
+	}
+	if !bundle.Coverage.Complete || len(bundle.Coverage.Scanners) != 5 {
+		t.Fatalf("complete scan must expose all selected scanners: %s", data)
+	}
+	for _, scanner := range bundle.Coverage.Scanners {
+		if scanner.Status != "succeeded" || scanner.Availability != "available" || scanner.ToolVersion == "" {
+			t.Fatalf("unexpected scanner coverage: %+v", scanner)
+		}
 	}
 	tools := map[string]bool{}
 	for _, item := range bundle.Findings {
@@ -307,9 +324,143 @@ printf '%s\n' '{"runs":[{"results":[{"ruleId":"untrusted-checkout-exec","level":
 	if rendered, err := os.ReadFile(renderedPath); err != nil || !strings.Contains(string(rendered), "Search findings") {
 		t.Fatalf("bundle-to-HTML report missing: %v", err)
 	}
+	archivePath := filepath.Join(temp, "target.zip")
+	archive, err := os.Create(archivePath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	zipWriter := zip.NewWriter(archive)
+	entry, err := zipWriter.Create("target/main.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := entry.Write([]byte("package main\n")); err != nil {
+		t.Fatal(err)
+	}
+	if err := zipWriter.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := archive.Close(); err != nil {
+		t.Fatal(err)
+	}
+	const commit = "0123456789abcdef0123456789abcdef01234567"
+	writeExecutable(t, filepath.Join(toolDir, "git"), "#!/bin/sh\ncase \"$1\" in\n  ls-remote) printf '"+commit+"\\tHEAD\\n' ;;\n  checkout) printf 'package main\\n' > main.go ;;\n  rev-parse) echo "+commit+" ;;\n  *) exit 0 ;;\nesac\n")
+	for _, tc := range []struct {
+		name, target, wantTarget string
+	}{
+		{name: "zip", target: archivePath, wantTarget: archivePath},
+		{name: "git", target: "https://example.com/repo.git", wantTarget: "https://example.com/repo.git@" + commit},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			path := filepath.Join(temp, tc.name+"-bundle.json")
+			run(t, temp, env, binary, "audit", tc.target, "--ai=false", "-o", path, "--sarif-output", "", "--markdown-output", "", "--html-output", "", "--data-dir", filepath.Join(temp, tc.name+"-state"), "--json")
+			data, err := os.ReadFile(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var result struct {
+				Target   string `json:"target"`
+				Status   string `json:"status"`
+				Digest   string `json:"digest"`
+				Coverage struct {
+					Complete bool `json:"complete"`
+				} `json:"coverage"`
+			}
+			if err := json.Unmarshal(data, &result); err != nil {
+				t.Fatal(err)
+			}
+			if result.Target != tc.wantTarget || result.Status != "succeeded" || !result.Coverage.Complete || !strings.HasPrefix(result.Digest, "sha256:") {
+				t.Fatalf("unexpected %s audit: %s", tc.name, data)
+			}
+			run(t, temp, env, binary, "report", path, "--format", "json", "--output", filepath.Join(temp, tc.name+"-verified.json"))
+		})
+	}
 	degraded := run(t, target, []string{"PATH=/usr/bin:/bin", "CAPHE_TOOL_BIN=" + filepath.Join(temp, "missing-managed-tools")}, binary, "audit", "-o", filepath.Join(temp, "degraded.json"), "--sarif-output", "", "--markdown-output", "", "--html-output", "", "--data-dir", filepath.Join(temp, "degraded-state"), "--json")
 	if !strings.Contains(degraded, `"status": "incomplete"`) || !strings.Contains(degraded, `"findings": 0`) {
 		t.Fatalf("audit must succeed with all scanners missing: %s", degraded)
+	}
+	degradedData, err := os.ReadFile(filepath.Join(temp, "degraded.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var degradedBundle struct {
+		Coverage struct {
+			Scanners []struct {
+				Status       string `json:"status"`
+				Availability string `json:"availability"`
+			} `json:"scanners"`
+		} `json:"coverage"`
+	}
+	if err := json.Unmarshal(degradedData, &degradedBundle); err != nil {
+		t.Fatal(err)
+	}
+	unavailableCount := 0
+	for _, scanner := range degradedBundle.Coverage.Scanners {
+		if scanner.Status == "skipped" && scanner.Availability == "unavailable" {
+			unavailableCount++
+		}
+	}
+	if len(degradedBundle.Coverage.Scanners) != 5 || unavailableCount != 4 {
+		t.Fatalf("missing scanners must be visible as unavailable: %s", degradedData)
+	}
+	writeExecutable(t, filepath.Join(toolDir, "opengrep"), "#!/bin/sh\nprintf 'not json\\n'\n")
+	failurePath := filepath.Join(temp, "failed-scanner.json")
+	run(t, temp, env, binary, "audit", target, "--ai=false", "-o", failurePath, "--sarif-output", "", "--markdown-output", "", "--html-output", "", "--data-dir", filepath.Join(temp, "failed-scanner-state"), "--json")
+	failureData, err := os.ReadFile(failurePath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var failureBundle struct {
+		Status   string `json:"status"`
+		Coverage struct {
+			Failed   []string `json:"failed"`
+			Scanners []struct {
+				TaskID string `json:"taskId"`
+				Status string `json:"status"`
+				Reason string `json:"reason"`
+			} `json:"scanners"`
+		} `json:"coverage"`
+	}
+	if err := json.Unmarshal(failureData, &failureBundle); err != nil {
+		t.Fatal(err)
+	}
+	if failureBundle.Status != "incomplete" || len(failureBundle.Coverage.Failed) != 1 || failureBundle.Coverage.Failed[0] != "sast" {
+		t.Fatalf("malformed scanner output must fail coverage: %s", failureData)
+	}
+	for _, scanner := range failureBundle.Coverage.Scanners {
+		if scanner.TaskID == "sast" && (scanner.Status != "failed" || scanner.Reason == "") {
+			t.Fatalf("failed scanner must have a reason: %+v", scanner)
+		}
+	}
+	for name, output := range map[string]string{
+		"opengrep": `{"results":[]}`,
+		"syft":     `{"components":[]}`,
+		"grype":    `{"matches":[]}`,
+		"gitleaks": `[]`,
+		"poutine":  `{"runs":[{"results":[]}]}`,
+	} {
+		writeExecutable(t, filepath.Join(toolDir, name), "#!/bin/sh\nprintf '%s\\n' '"+output+"'\n")
+	}
+	cleanPath := filepath.Join(temp, "clean.json")
+	run(t, temp, env, binary, "audit", target, "--ai=false", "-o", cleanPath, "--sarif-output", "", "--markdown-output", "", "--html-output", "", "--data-dir", filepath.Join(temp, "clean-state"), "--json")
+	cleanData, err := os.ReadFile(cleanPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var cleanBundle struct {
+		Status  string `json:"status"`
+		Metrics struct {
+			Findings int `json:"findings"`
+		} `json:"metrics"`
+		Coverage struct {
+			Complete bool `json:"complete"`
+		} `json:"coverage"`
+	}
+	if err := json.Unmarshal(cleanData, &cleanBundle); err != nil {
+		t.Fatal(err)
+	}
+	if cleanBundle.Status != "succeeded" || cleanBundle.Metrics.Findings != 0 || !cleanBundle.Coverage.Complete {
+		t.Fatalf("zero findings with successful scanners must be complete: %s", cleanData)
 	}
 	aiState := filepath.Join(temp, "ai-state")
 	missingModel := runFailure(t, temp, env, binary, "audit", target, "-o", filepath.Join(temp, "ai.json"), "--data-dir", aiState, "--ai", "--ai-model", "", "--ai-model-digest", "")
