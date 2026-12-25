@@ -80,7 +80,7 @@ func NewWorker(config WorkerConfig) (*Worker, error) {
 func (w *Worker) Run(ctx context.Context) error {
 	if w.config.AI.Enabled {
 		ai := &w.config.AI
-		model, err := inference.CachedModel(ai.ModelCache, ai.ModelDigest)
+		model, err := inference.PrepareOfflineModel(ai.ModelCache, ai.ModelDigest)
 		if err != nil {
 			return err
 		}

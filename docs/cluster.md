@@ -44,10 +44,12 @@ Images pre-extract the embedded native runtime into `/opt/caphe/runtime`, with o
 Start a development control plane on loopback and register the bundled workflow:
 
 ```bash
-caphe cluster serve --insecure-no-auth --network-enforced
+caphe cluster serve --insecure-no-auth
 ```
 
-The `--network-enforced` assertion means the surrounding runtime actually applies submitted network policy. Do not use it on an unrestricted host. Production service listeners require an authentication file:
+The API health endpoint is `http://127.0.0.1:8787/healthz`; `/` is not a UI route. Start the separate workbench with `caphe ui` on `http://127.0.0.1:3000`. The worker command is `caphe cluster worker`, not a top-level `caphe worker`. Host workers need a shared `--root` with the API. The standalone executable extracts its embedded default model for an offline worker's first run and defaults to `caphe:standalone` when serving; the ordinary executable defaults to `caphe:default`.
+
+The `--network-enforced` assertion means the surrounding runtime actually applies submitted network policy. Without it, the API can start but jobs fail the worker isolation check. Do not set it on an unrestricted host. Use the Compose or Kubernetes deployments below to run real jobs. Production service listeners require an authentication file:
 
 ```json
 {"tokens":[{"tenant":"team-a","token":"a-random-token-of-at-least-32-characters"}]}

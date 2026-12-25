@@ -177,6 +177,8 @@ helm upgrade --install caphe deployments/helm/caphe --set auth.existingSecret=ca
 
 See [docs/cluster.md](docs/cluster.md) for authentication, storage, network isolation, submission, and current scalability boundaries. Cluster workers run inference by default from a pre-provisioned, digest-verified model cache and never download weights; `--ai=false` selects scanner-only workers. Model output remains a hypothesis under operator-set budgets.
 
+The control-plane API listens on port 8787 (`/healthz`); the browser workbench is a separate `caphe ui` server on port 3000. Run a worker with `caphe cluster worker`. A standalone worker can materialize its embedded default model on first run, but host-only processes do not provide the network isolation required to execute cluster jobs; use the supplied Compose or Kubernetes deployment for that boundary.
+
 For AWS, see [docs/aws.md](docs/aws.md) for a single EC2 host with Compose, EKS with EFS, and ECS Fargate with EFS. These paths include deployment templates and the required storage, network, image, and credential setup.
 
 ## GitHub CI for other repositories
