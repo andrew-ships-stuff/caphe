@@ -15,21 +15,23 @@ import (
 	"github.com/andrew-ships-stuff/caphe/internal/audit"
 	"github.com/andrew-ships-stuff/caphe/internal/cluster"
 	"github.com/andrew-ships-stuff/caphe/internal/compiler"
+	"github.com/andrew-ships-stuff/caphe/internal/servertls"
 	"github.com/andrew-ships-stuff/caphe/internal/source"
+	"github.com/andrew-ships-stuff/caphe/internal/sqsworker"
 	"github.com/andrew-ships-stuff/caphe/internal/workflow"
 	"github.com/spf13/cobra"
 )
 
 func (a *app) clusterCmd() *cobra.Command {
 	command := &cobra.Command{Use: "cluster", Short: "Submit and execute bounded audits across Caphe workers"}
-	command.AddCommand(a.clusterAuditCmd(), a.clusterServeCmd(), a.clusterWorkerCmd(), a.clusterSubmitCmd(), a.clusterGetCmd(), a.clusterDownloadCmd(), a.clusterWorkflowsCmd())
+	command.AddCommand(a.clusterAuditCmd(), a.clusterServeCmd(), a.clusterWorkerCmd(), a.clusterSubmitCmd(), a.clusterGetCmd(), a.clusterDownloadCmd(), a.clusterWorkflowsCmd(), a.clusterSQSCmd())
 	return command
 }
 
 func (a *app) clusterServeCmd() *cobra.Command {
-	var listen, root, authFile, authEnv, maxMemory string
+	var listen, root, authFile, authEnv, maxMemory, tlsCert, tlsKey, sqsQueueURL, sqsRegion string
 	var workflowRefs, gitHosts []string
-	var insecure, allowWorkerNetwork, networkEnforced bool
+	var insecure, allowWorkerNetwork, networkEnforced, tlsRequirePQ bool
 	var maxCPU, maxFiles int64
 	var maxTimeout, retention, gitTimeout time.Duration
 	var maxUpload, maxExpanded int64
@@ -89,6 +91,21 @@ func (a *app) clusterServeCmd() *cobra.Command {
 			}
 			allowedHosts[host] = true
 		}
+		tlsConfig, err := servertls.Load(tlsCert, tlsKey, tlsRequirePQ)
+		if err != nil {
+			return err
+		}
+		var publisher cluster.QueuePublisher
+		if sqsQueueURL != "" {
+			if err := sqsworker.ValidateQueueURL(sqsQueueURL); err != nil {
+				return err
+			}
+			client, err := sqsworker.NewAWSClient(cmd.Context(), sqsRegion)
+			if err != nil {
+				return err
+			}
+			publisher = sqsworker.Publisher{Client: client, QueueURL: sqsQueueURL, Store: store}
+		}
 		server, err := cluster.NewServer(cluster.ServerConfig{
 			ListenAddress: listen,
 			Store:         store,
@@ -106,6 +123,8 @@ func (a *app) clusterServeCmd() *cobra.Command {
 			GitTimeout:      gitTimeout,
 			NetworkEnforced: networkEnforced,
 			Log:             a.stderr,
+			TLS:             tlsConfig,
+			QueuePublisher:  publisher,
 		})
 		if err != nil {
 			return err
@@ -130,6 +149,11 @@ func (a *app) clusterServeCmd() *cobra.Command {
 	command.Flags().DurationVar(&gitTimeout, "git-timeout", 5*time.Minute, "Git acquisition timeout")
 	command.Flags().BoolVar(&allowWorkerNetwork, "allow-worker-network", false, "admit restricted-network worker jobs")
 	command.Flags().BoolVar(&networkEnforced, "network-enforced", false, "record that deployment policy enforces submitted worker network modes")
+	command.Flags().StringVar(&tlsCert, "tls-cert", "", "PEM server certificate for native TLS")
+	command.Flags().StringVar(&tlsKey, "tls-key", "", "PEM private key for native TLS")
+	command.Flags().BoolVar(&tlsRequirePQ, "tls-require-pq", false, "require a hybrid ML-KEM TLS key exchange (controlled clients only)")
+	command.Flags().StringVar(&sqsQueueURL, "sqs-queue-url", "", "opt-in SQS queue URL for durable job publication")
+	command.Flags().StringVar(&sqsRegion, "sqs-region", "", "AWS region for SQS (default credential chain when empty)")
 	return command
 }
 
@@ -184,10 +208,10 @@ func (a *app) clusterWorkerCmd() *cobra.Command {
 }
 
 func (a *app) clusterSubmitCmd() *cobra.Command {
-	var endpoint, token, gitURL, commit, archive, workflowDigest, memory, networkMode string
+	var endpoint, token, gitURL, commit, archive, workflowDigest, memory, networkMode, idempotencyKey string
 	var cpu float64
 	var timeout time.Duration
-	var wait bool
+	var wait, generateKey bool
 	command := &cobra.Command{Use: "submit", Short: "Submit an immutable Git commit or ZIP archive", RunE: func(cmd *cobra.Command, _ []string) error {
 		if (gitURL == "") == (archive == "") {
 			return fmt.Errorf("exactly one of --git or --archive is required")
@@ -218,7 +242,17 @@ func (a *app) clusterSubmitCmd() *cobra.Command {
 		if err != nil {
 			return err
 		}
-		job, err := client.Submit(cmd.Context(), sub, archive)
+		if generateKey {
+			if idempotencyKey != "" {
+				return fmt.Errorf("--generate-idempotency-key cannot be combined with --idempotency-key")
+			}
+			idempotencyKey, err = cluster.NewIdempotencyKey()
+			if err != nil {
+				return err
+			}
+			fmt.Fprintf(a.stderr, "Idempotency-Key: %s\n", idempotencyKey)
+		}
+		job, err := client.SubmitWithKey(cmd.Context(), sub, archive, idempotencyKey)
 		if err != nil {
 			return err
 		}
@@ -241,6 +275,8 @@ func (a *app) clusterSubmitCmd() *cobra.Command {
 	command.Flags().DurationVar(&timeout, "timeout", 30*time.Minute, "job timeout")
 	command.Flags().StringVar(&networkMode, "network", "disabled", "worker network mode: disabled or restricted")
 	command.Flags().BoolVar(&wait, "wait", false, "wait for the job to finish")
+	command.Flags().StringVar(&idempotencyKey, "idempotency-key", "", "stable key to recover a submission after a lost response")
+	command.Flags().BoolVar(&generateKey, "generate-idempotency-key", false, "generate and print a new key before submitting")
 	return command
 }
 

@@ -62,7 +62,7 @@ func (a *app) root() *cobra.Command {
 	defaultDir, _ := os.UserConfigDir()
 	c.PersistentFlags().StringVar(&a.dataDir, "data-dir", filepath.Join(defaultDir, "caphe"), "state and artifact directory")
 	c.PersistentFlags().BoolVar(&a.jsonOutput, "json", false, "emit machine-readable JSON")
-	c.AddCommand(a.auditCmd(), a.setupCmd(), a.doctor(), a.uiCmd(), a.clusterCmd(), a.version())
+	c.AddCommand(a.auditCmd(), a.setupCmd(), a.doctor(), a.uiCmd(), a.clusterCmd(), a.temporalCmd(), a.version())
 	workflowCmd := &cobra.Command{Use: "workflow", Short: "Manage and run security workflows"}
 	workflowCmd.AddCommand(a.initCmd(), a.workflowsCmd(), a.compileCmd(), a.validateCmd(), a.runCmd(), a.scanCmd())
 	c.AddCommand(workflowCmd)
@@ -70,7 +70,7 @@ func (a *app) root() *cobra.Command {
 	resultsCmd.AddCommand(a.findingsCmd(), a.graphCmd(), a.reportCmd())
 	c.AddCommand(resultsCmd)
 	systemCmd := &cobra.Command{Use: "system", Short: "Inspect tools, hardware, inference, and benchmarks"}
-	systemCmd.AddCommand(a.hardwareCmd(), a.toolsCmd(), a.aiCmd(), a.benchmarkCmd())
+	systemCmd.AddCommand(a.hardwareCmd(), a.toolsCmd(), a.aiCmd(), a.benchmarkCmd(), a.tlsProbeCmd())
 	c.AddCommand(systemCmd)
 	integrationsCmd := &cobra.Command{Use: "integrations", Short: "Connect Caphe to external development services"}
 	integrationsCmd.AddCommand(a.githubCmd())
@@ -284,18 +284,23 @@ func (a *app) validateCmd() *cobra.Command {
 func (a *app) runCmd() *cobra.Command {
 	var target string
 	var concurrency int
+	var resume string
 	c := &cobra.Command{Use: "run LOCKFILE", Args: cobra.ExactArgs(1), Short: "Execute a compiled workflow deterministically", RunE: func(cmd *cobra.Command, args []string) error {
 		p, err := loadPlan(args[0])
 		if err != nil {
 			return err
 		}
-		return a.execute(cmd.Context(), p, target, concurrency)
+		return a.executeWithResume(cmd.Context(), p, target, concurrency, resume)
 	}}
 	c.Flags().StringVar(&target, "target", ".", "repository target")
 	c.Flags().IntVar(&concurrency, "concurrency", runtime.NumCPU(), "maximum concurrent tasks")
+	c.Flags().StringVar(&resume, "resume", "", "resume this execution ID after verifying the lock, target, tool, and artifacts")
 	return c
 }
 func (a *app) execute(ctx context.Context, p *compiler.Plan, target string, concurrency int) error {
+	return a.executeWithResume(ctx, p, target, concurrency, "")
+}
+func (a *app) executeWithResume(ctx context.Context, p *compiler.Plan, target string, concurrency int, resumeID string) error {
 	s, err := a.initState()
 	if err != nil {
 		return err
@@ -303,7 +308,13 @@ func (a *app) execute(ctx context.Context, p *compiler.Plan, target string, conc
 	defer s.Close()
 	e := capheruntime.New(a.registry, artifacts.New(filepath.Join(a.dataDir, "artifacts")), s, concurrency)
 	stop := a.startSpinner("Executing workflow")
-	m, runErr := e.Run(ctx, p, target)
+	var m capheruntime.Manifest
+	var runErr error
+	if resumeID == "" {
+		m, runErr = e.Run(ctx, p, target)
+	} else {
+		m, runErr = e.Resume(ctx, p, target, resumeID)
+	}
 	stop()
 	_ = a.print(m)
 	return runErr

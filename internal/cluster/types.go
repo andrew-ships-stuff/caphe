@@ -97,6 +97,9 @@ func ValidateSubmission(sub *Submission, policy Policy) error {
 		if sub.Source.GitURL != "" || sub.Source.CommitSHA != "" {
 			return fmt.Errorf("archive source cannot include Git fields")
 		}
+		if sub.Source.Archive != "" {
+			return fmt.Errorf("archive source path is assigned by the server")
+		}
 	} else {
 		if sub.Source.Archive != "" {
 			return fmt.Errorf("Git source cannot include an archive")

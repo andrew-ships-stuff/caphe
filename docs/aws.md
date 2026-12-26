@@ -7,6 +7,10 @@ workbench through TLS. The workbench proxies `/api/` to the Caphe API, so users
 can submit jobs through one endpoint. Each job bundle reports scanner coverage;
 a completed job can still contain skipped or failed scanners.
 
+An opt-in SQS queue with ECS or Lambda workers is described in [sqs.md](sqs.md) and [aws-lambda.md](aws-lambda.md).
+
+The supplied ALB and ingress deployments terminate TLS at the edge and use HTTP on the private backend. Caphe also supports optional TLS 1.3 listeners via `--tls-cert` and `--tls-key` for a separately configured private hop; these flags are not enabled by the supplied AWS manifests. Measure edge and backend negotiation independently before making a post-quantum claim.
+
 The cluster image currently contains Poutine, Syft, Grype, and Gitleaks. It
 does not contain Opengrep rules or a Grype vulnerability database. The steps
 below refresh a shared Grype database for offline workers. Verify the refresh
@@ -205,12 +209,37 @@ shell and use the cluster CLI. The workbench endpoint ends in `/api`:
 ```bash
 export CAPHE_CLUSTER_TOKEN=YOUR_TENANT_TOKEN
 caphe cluster workflows --endpoint https://caphe.example.internal/api
-caphe cluster submit --git https://github.com/your-org/your-repo.git \
-  --endpoint https://caphe.example.internal/api
+caphe cluster audit ./repository --endpoint https://caphe.example.internal/api \
+  --output caphe-audit.json
+caphe report caphe-audit.json --format table
 ```
 
-The Git host must be on the API allowlist. For a local repository, use
-`caphe cluster submit --archive repository.zip --endpoint ...` or the workbench
-upload flow. Fetch the bundle and inspect its task statuses and coverage before
-interpreting findings. The direct `caphe cluster audit TARGET` convenience
-command is tracked in [the repository scan PR](https://github.com/andrew-ships-stuff/caphe/pull/38).
+`cluster audit` accepts a directory, ZIP, or HTTPS Git URL. For a Git source,
+use an immutable full commit when the exact revision matters:
+
+```bash
+caphe cluster audit https://github.com/your-org/your-repo.git \
+  --ref 0123456789abcdef0123456789abcdef01234567 \
+  --endpoint https://caphe.example.internal/api \
+  --output caphe-git-audit.json
+```
+
+The Git host must be on the API allowlist. The command waits for completion,
+downloads the bundle, and verifies its digest. Inspect task statuses and
+scanner coverage before interpreting findings. For separate submit/poll/download
+operations, see [cluster.md](cluster.md). A lost submission response can be
+recovered with the same `--idempotency-key`; use a fresh key for a new audit.
+
+## Deployment smoke record
+
+Run the same authenticated directory or ZIP scan and immutable Git scan on
+each deployment shape. Keep a record of the cluster and UI image digests,
+workflow digest, endpoint TLS certificate, updater job exit status, job IDs,
+bundle digests, scanner task states, and redacted logs. Then check tenant
+isolation, token rotation, worker restart with a queued job, and a failed
+Grype updater. Confirm that the worker cannot reach the internet: on EC2,
+inspect the running worker's `network_mode: none`; on EKS, test the chosen
+CNI's enforcement of the worker NetworkPolicy; on ECS, verify the worker task
+security group has only the intended EFS path. Remove test resources after
+recording results. The deployment manifests alone do not prove those network
+boundaries or a successful scan in an AWS account.

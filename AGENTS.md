@@ -117,6 +117,10 @@ Refresh procedure (run periodically, e.g. quarterly, as its own commit titled "B
 - `internal/audit` composes the above into the bundle; `internal/githubreview` implements the untrusted-analysis → trusted-publish split; `internal/inference` holds the llama.cpp provider, subprocess launcher (ephemeral loopback port, so users' own llama.cpp on :8080 never conflicts), model cache, and all prompt/schema/validator sets.
 - Dogfooding CI: `caphe-pr.yml` (untrusted `caphe github analyze` with `ai-serve: true`, `contents: read` only) → `caphe-publish.yml` (trusted `workflow_run` publisher, only exists/runs on `main`; re-validates artifact identity before posting).
 
+## Task-specific agent skills
+
+Repository skills live in both `.agents/skills/` (Codex) and `.claude/skills/` (Claude Code), with matching content so open-source contributors can use either agent. Choose the relevant `caphe-*` skill for scanner adapters, workflow/runtime, inference, cluster workers, release assets, or PR readiness. `AGENTS.md` and versioned `docs/` remain authoritative when a skill is shorter than the full project contract.
+
 ## Keep docs and the GitHub Pages site in sync with core changes
 
 The site at `website/` (deployed by `.github/workflows/pages.yml` on merge to `main`) and the docs are part of the feature: **any change to user-visible core behavior updates them in the same PR**, not "later".

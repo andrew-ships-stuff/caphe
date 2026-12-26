@@ -101,7 +101,7 @@ func run(target, output string) error {
 		return err
 	}
 	rulesHash := sha256.Sum256(rules)
-	manifest.Rules = asset{"caphe-owned/v1", "internal/standalone/payload/rules.yaml", hex.EncodeToString(rulesHash[:]), "rules.yaml"}
+	manifest.Rules = asset{"caphe-owned/v2", "internal/standalone/payload/rules.yaml", hex.EncodeToString(rulesHash[:]), "rules.yaml"}
 	for tool, pin := range tools {
 		if err := download(ctx, pin, filepath.Join(output, tool+".archive")); err != nil {
 			return fmt.Errorf("%s: %w", tool, err)

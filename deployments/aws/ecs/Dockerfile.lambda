@@ -1,0 +1,14 @@
+# syntax=docker/dockerfile:1
+ARG GO_BUILDER_IMAGE
+ARG CLUSTER_IMAGE
+FROM --platform=$BUILDPLATFORM ${GO_BUILDER_IMAGE} AS build
+WORKDIR /src
+COPY go.mod go.sum ./
+RUN go mod download
+COPY . .
+ARG TARGETARCH
+RUN CGO_ENABLED=0 GOOS=linux GOARCH=${TARGETARCH} go build -trimpath -o /out/bootstrap ./cmd/caphe-lambda
+
+FROM ${CLUSTER_IMAGE}
+COPY --from=build --chmod=755 /out/bootstrap /var/runtime/bootstrap
+ENTRYPOINT ["/var/runtime/bootstrap"]

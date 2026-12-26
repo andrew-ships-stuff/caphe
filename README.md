@@ -181,6 +181,8 @@ The control-plane API listens on port 8787 (`/healthz`); the browser workbench i
 
 For AWS, see [docs/aws.md](docs/aws.md) for a single EC2 host with Compose, EKS with EFS, and ECS Fargate with EFS. These paths include deployment templates and the required storage, network, image, and credential setup.
 
+Optional queue modes include `caphe cluster sqs worker` for ECS and an SQS-triggered Lambda entry point; see [docs/sqs.md](docs/sqs.md) and [docs/aws-lambda.md](docs/aws-lambda.md). `caphe temporal worker` runs fixed-target audits from a Temporal task queue and stores verified bundles locally; see [docs/temporal.md](docs/temporal.md). These modes use bounded concurrency and require their respective external queue or service.
+
 ## GitHub CI for other repositories
 
 Caphe ships a reusable composite Action and a fork-safe two-workflow review pattern. See [docs/github-ci.md](docs/github-ci.md) for complete copy/paste analyzer and trusted-publisher workflows, required permissions, branch-protection guidance, optional bounded CPU inference, and the pinned upgrade procedure. The consumer template currently uses `caphe:git-security` for GitHub Actions scanning; it does not claim the full local `caphe audit .` scanner suite.
@@ -298,6 +300,8 @@ caphe findings list --json   # structured findings
 ## Documentation
 
 Full documentation lives in [docs/](docs/) and is published to the [GitHub wiki](https://github.com/andrew-ships-stuff/caphe/wiki): every merge to `main` syncs the two automatically, and `make wiki-sync` performs a manual sync.
+
+Agent contributors should start with [AGENTS.md](AGENTS.md). Task-specific skills are provided for [Codex](.agents/skills/) and [Claude Code](.claude/skills/) with matching, repository-local instructions.
 
 - [Getting started](docs/getting-started.md) — install, first audit, demo fixture
 - [Command reference](docs/cli.md) — every command and flag

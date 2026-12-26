@@ -9,7 +9,7 @@ Every command accepts two global persistent flags:
 
 Managed scanner tools are discovered in `$CAPHE_TOOL_BIN`, otherwise `${XDG_CACHE_HOME:-$HOME/.cache}/caphe/bin`, which Caphe adds to `PATH` at startup when missing. Errors print `caphe: <message>` to stderr and exit 1; success exits 0. The process handles SIGINT/SIGTERM through a cancellation context.
 
-Current development version: `Version = "0.1.0-dev"` (`caphe version`), compiler `0.1.0`, SQLite schema version 1.
+Current development version: `Version = "0.1.0-dev"` (`caphe version`), compiler `0.1.0`, SQLite schema version 2.
 
 ## Setup and diagnostics
 
@@ -56,6 +56,10 @@ Initializes local state and adds only missing repository security configuration.
 ### `caphe version`
 
 Prints the Caphe version, compiler version, Go runtime, OS, and architecture.
+
+### `caphe system tls-probe HOST:PORT`
+
+Measures one TLS hop with normal certificate and hostname validation. `--require-pq` requires an observed hybrid ML-KEM key exchange; `--classical-only` offers only X25519/P-256 to test fallback. `--server-name` sets SNI and the validated hostname, and `--ca-file` adds a trusted PEM CA. Run against each TLS terminator separately; this command does not probe an HTTP backend hidden behind a load balancer.
 
 ## Auditing
 
@@ -111,6 +115,7 @@ Executes a compiled lock deterministically against a target.
 | --- | --- | --- |
 | `--target` | `.` | repository target |
 | `--concurrency` | `runtime.NumCPU()` | maximum concurrent tasks |
+| `--resume EXECUTION_ID` | unset | resume this local execution after verifying the lock, target snapshot, tool identity, and cached artifacts; unverifiable scanners rerun |
 
 Prints the execution manifest (execution id, target, per-task status/findings/duration) even when the run errors, then exits 1 on failure. Writes SQLite rows and per-task raw artifacts under `<data-dir>/artifacts`.
 
@@ -181,6 +186,10 @@ Serves the embedded security engineering workbench and same-origin-proxies `/api
 | --- | --- | --- |
 | `--listen` | `127.0.0.1:3000` | workbench HTTP listen address |
 | `--api` | `http://127.0.0.1:8787` | cluster API origin (fixed server-side proxy target) |
+| `--tls-cert`, `--tls-key` | unset | PEM server identity for optional native TLS 1.3; configure together |
+| `--tls-require-pq` | `false` | accept only hybrid X25519MLKEM768 key exchange; controlled clients only |
+| `--sqs-queue-url` | unset | publish durable job references to this SQS queue; requires keyed submissions |
+| `--sqs-region` | SDK region chain | AWS region for SQS |
 
 See [deployments.md](deployments.md) for the workbench feature set, proxy security model, and deployment recipes.
 
@@ -210,6 +219,8 @@ Runs the authenticated control plane.
 | `--git-timeout` | `5m` | Git acquisition timeout |
 | `--allow-worker-network` | `false` | admit restricted-network worker jobs |
 | `--network-enforced` | `false` | record that deployment policy enforces submitted worker network modes |
+| `--tls-cert`, `--tls-key` | unset | PEM server identity for optional native TLS 1.3; configure together |
+| `--tls-require-pq` | `false` | accept only hybrid X25519MLKEM768 key exchange; controlled clients only |
 
 Byte values accept `B`, `KiB`, `MiB`, `GiB`, `TiB` suffixes.
 
@@ -238,6 +249,10 @@ Runs worker slots against the shared queue.
 
 Per-call token limits are fixed in code (4096 input, 512 output) and workers always run offline. [cluster.md](cluster.md) covers the security model and [deployments.md](deployments.md) the local stacks.
 
+### `caphe cluster sqs worker` / `caphe cluster sqs enqueue`
+
+`worker` consumes durable job references from SQS against the shared cluster store. It runs scanner-only jobs, requires `--queue-url` and `--network-enforced`, and bounds independent standard-queue jobs with `--concurrency` (default 4, maximum 32); FIFO queues require 1. `--task-concurrency` defaults to 2. `--visibility-timeout` defaults to 2h and is renewed during processing; `--max-job-timeout` defaults to 1h and must match the paired server's admission limit. `enqueue --job-id JOB --queue-url URL` republishes one stored job reference. Both accept `--root` and `--region`. See [sqs.md](sqs.md) and [aws-lambda.md](aws-lambda.md).
+
 ### `caphe cluster submit`
 
 Submits exactly one source: `--git URL --ref COMMIT_SHA` (40/64-char immutable SHA) or `--archive FILE`.
@@ -254,6 +269,10 @@ Submits exactly one source: `--git URL --ref COMMIT_SHA` (40/64-char immutable S
 ### `caphe cluster get JOB` / `caphe cluster download JOB` / `caphe cluster workflows`
 
 `get` prints tenant-scoped job status; `download JOB [-o caphe-audit.json]` downloads the bundle and verifies its digest before keeping the file; `workflows` lists registered workflow digests.
+
+### `caphe temporal worker`
+
+Runs a long-lived Temporal worker for one fixed local `--target` and trusted `--workflow` (default `caphe:default`). It registers `caphe.audit.v1` on `--task-queue` (default `caphe-audit`) and writes verified JSON bundles under `--output-dir`. `--concurrency` defaults to 2 audit activities; `--task-concurrency` defaults to 1 scanner task per audit. `--timeout` defaults to 1h. The default `--address` is loopback `127.0.0.1:7233`; remote addresses require `--tls`, with optional `--tls-ca-file`, `--tls-cert`, `--tls-key`, and `--tls-server-name`. See [temporal.md](temporal.md).
 
 ## GitHub pull-request reviews
 

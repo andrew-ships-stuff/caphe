@@ -4,7 +4,7 @@
 
 The supported API is `caphe.dev/v1alpha1`, kind `SecurityWorkflow`, with a `repository` target and a non-empty task list. Task IDs and `metadata.name` must match `^[a-z][a-z0-9_-]{0,63}$`. `uses` must resolve to a statically registered adapter; dynamic plugin loading is intentionally unsupported.
 
-`caphe:standalone` is available only in the separately built macOS/Linux standalone executable. It uses the five default scanners and a single original Go rule supplied by Caphe. Its `network: disabled` policy is recorded in the workflow but is not an OS-enforced network sandbox. The regular `caphe:default` workflow still names the upstream `p/security-audit` registry ruleset.
+`caphe:standalone` is available only in the separately built macOS/Linux standalone executable. It uses the five default scanners and four original Go, Python, and JavaScript rules supplied by Caphe. Its `network: disabled` policy is recorded in the workflow but is not an OS-enforced network sandbox. The regular `caphe:default` workflow still names the upstream `p/security-audit` registry ruleset.
 
 Compilation sorts tasks and dependency lists, pins adapter contract versions, records external-version detection requirements, and hashes canonical JSON with the digest field blank. Timestamps are not part of the lock. `caphe validate` recomputes the hash and rejects adapter-version drift.
 
@@ -37,7 +37,7 @@ Compilation enforces:
 
 - Arbitrary executable/command configuration keys (any key containing `command` or `executable`, case-insensitive), control characters, unknown adapter settings, missing dependencies, cycles, negative resources, retries over five, and timeouts over one hour are rejected.
 - Dependency lists and tasks are sorted into canonical order; `optionalNeeds` must also appear in `needs`.
-- Task outputs may be referenced as `${tasks.<id>.outputs.<field>}`; references are validated at compile time.
+- Task outputs may be referenced as `${tasks.<id>.outputs.<field>}`. The reference must be the entire value, the producer must be a required dependency, and the consumer key and output type must match. The current artifact binding is `scanner.grype`'s `input` from `scanner.syft`'s `sbom`; a missing required producer blocks the consumer.
 - External tool versions for `scanner.*` tasks are recorded as `detected-and-recorded-at-execution` rather than pinned inside the lock.
 
 Each adapter also carries a small typed I/O contract recorded in the lock (for example `scanner.syft` outputs `sbom`, `scanner.grype` consumes an `sbom_artifact` input, `core.correlate` maps normalized findings to an `evidence` graph).
@@ -56,7 +56,7 @@ Workflows resolve as a file path or `caphe:<name>` against the embedded bundle i
 
 ## Lockfiles
 
-`caphe compile WORKFLOW -o lock.json` emits the canonical lock (`caphe.dev/lock/v1alpha1`), and `caphe validate lock.json` revalidates it:
+`caphe compile WORKFLOW -o lock.json` emits the canonical lock (`caphe.dev/lock/v1alpha2`), and `caphe validate lock.json` revalidates it. Recompile older `v1alpha1` locks; their artifact handoff was not bound to the declared reference.
 
 - `schemaVersion`, workflow metadata, target, policies, and canonical task order.
 - Per task: adapter ID, pinned `adapterVersion`, sorted `needs`/`optionalNeeds`, `optional`, `with`, runtime policy (default timeout 300s, maximum 3600s; retries 0–5; backoff default 250ms), resources, external-version recording, and I/O schemas.
@@ -64,8 +64,11 @@ Workflows resolve as a file path or `caphe:<name>` against the embedded bundle i
 - `policyVersion: builtin-v1` and the compiler version.
 - `digest`: SHA-256 over the canonical JSON with the digest field blank, prefixed `sha256:`. Timestamps are not part of the lock, so identical inputs produce identical digests.
 
-`caphe validate` rejects schema drift, digest mismatch, duplicate task IDs, unapproved adapters, and adapter contract-version drift (a lock compiled against an older adapter contract must be recompiled). Cluster submission accepts only pre-registered compiled workflow digests — clients cannot submit ad hoc scanner commands.
+`caphe validate` rejects schema drift, digest mismatch, duplicate task IDs, unapproved adapters, adapter contract-version drift, and a rehashed lock that does not pass the compiler's current configuration, DAG, reference, and runtime gates. A lock compiled against an older adapter or compiler contract must be recompiled. Cluster submission accepts only pre-registered compiled workflow digests — clients cannot submit ad hoc scanner commands.
 
 ## Execution
 
-The current executor does not yet resume a previous execution checkpoint. Re-running a lock creates a new execution record, while raw identical artifacts deduplicate by digest. See [architecture.md](architecture.md) for DAG scheduling semantics and [cli.md](cli.md) for the `compile`/`validate`/`run`/`scan` command surface.
+Task status and its normalized findings are committed in one SQLite transaction after the raw artifact is written. An orphaned artifact is not a completed task. `caphe workflow run LOCKFILE --target DIR --resume EXECUTION_ID` resumes a named local execution. It first verifies the same lock and a bounded snapshot of target paths, file modes, symlink targets, and file bytes. File hashes use at most eight goroutines, and the digest joins them in path order. The executor checks the target again after all tasks and invalidates the checkpoint if it changed during execution. A changed or unmeasurable target refuses resume; a snapshot-format change between Caphe builds also requires a new execution. A succeeded Syft or Gitleaks task is reused only when its executable bytes and dependency artifact identities still match and its cached artifact passes SHA-256 verification. Core tasks can be reused under the same target/dependency checks. Other scanners, including Grype with its independently changing vulnerability database and Opengrep with potentially external rules, rerun conservatively. Failed, skipped, and running tasks rerun. The manifest marks reused tasks and counts new attempts on rerun. Keep the state directory outside the target so state writes do not change the target snapshot. Raw identical artifacts deduplicate by digest. See [architecture.md](architecture.md) for DAG scheduling semantics and [cli.md](cli.md) for the command surface.
+
+Run only one resume process per execution ID at a time. The current checkpoint store does not fence concurrent resumes of the same execution.
+When multiple task IDs emit the same normalized finding ID, the global findings row is owned by the last writer. Task-scoped finding reload on resume may then omit that finding for an earlier task; [issue #54](https://github.com/andrew-ships-stuff/caphe/issues/54) tracks separate task ownership while retaining global report deduplication.

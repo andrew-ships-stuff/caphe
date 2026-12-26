@@ -12,7 +12,9 @@ Audit integrity now includes package-instance finding identities, scanner-respon
 - SQLite schema and content-addressed artifacts ([architecture.md](architecture.md))
 - Canonical workflow compilation and tamper validation ([workflows.md](workflows.md))
 - Bounded concurrent local execution ([audit.md](audit.md))
+- Opt-in local resume with digest-checked target snapshots, selected task findings, and reusable artifacts; typed task-output references with producer binding ([workflows.md](workflows.md))
 - Authenticated whole-audit cluster submission and renewable worker leases ([cluster.md](cluster.md), [distributed.md](distributed.md))
+- Tenant-scoped idempotency keys and retry repair for cluster submissions; opt-in SQS workers, SQS-triggered Lambda, ECS SQS templates, and fixed-target Temporal workers ([sqs.md](sqs.md), [aws-lambda.md](aws-lambda.md), [temporal.md](temporal.md))
 - Docker Compose and Helm packaging with offline workers; Swarm, Compose, and Minikube stacks with integration tests ([deployments.md](deployments.md))
 - Opengrep/Syft/Grype/Gitleaks/Poutine/OPA/OSV-Scanner/Checkov/Kubescape adapters ([adapters.md](adapters.md))
 - JSON/SARIF/HTML/Markdown reports ([cli.md](cli.md#caphe-report-audit_bundle))
@@ -25,13 +27,13 @@ Audit integrity now includes package-instance finding identities, scanner-respon
 - GitHub pull-request review: untrusted analysis plus trusted publish split, composite Action, and annotations ([github-ci.md](github-ci.md))
 - Security engineering workbench UI (`caphe ui`) with same-origin API proxy ([deployments.md](deployments.md#workbench))
 - Documentation-to-wiki publishing: `docs/` is the source of truth, synced automatically on merge and by `make wiki-sync` ([documentation.md](documentation.md))
-- Separate macOS/Linux standalone build embedding the five default scanners, one original Go Opengrep rule, a dated Grype database, llama.cpp, and the default Qwen model. Its SAST coverage is intentionally narrow.
+- Separate macOS/Linux standalone build embedding the five default scanners, four original Go/Python/JavaScript Opengrep rules, a dated Grype database, llama.cpp, and the default Qwen model. Its SAST coverage is intentionally narrow.
 
 ## Next
 
-- Cluster idempotency keys, OIDC, object storage, and a Kubernetes `SecurityAudit` controller
-- Local checkpoint/resume
-- Typed task I/O schemas and `${tasks.*}` reference checking
+- OIDC, object storage, and a Kubernetes `SecurityAudit` controller
+- Broader resume eligibility for scanners with independently verifiable rules and data identities
+- More typed task I/O bindings beyond the current Syft-to-Grype artifact reference
 - Richer SBOM/package/image/RBAC graph correlation
 - Verification strategies and state transitions
 - Inference response cache commands
@@ -42,7 +44,7 @@ Audit integrity now includes package-instance finding identities, scanner-respon
 - Import/export
 - Pinned real-scanner CI for the newer adapters
 - Real-tool e2e on Windows (unit tests already run on the Ubuntu/Windows matrix)
-- Broader Caphe-owned standalone rule pack, database refresh UX, and Windows standalone artifacts after complete pinned native scanner assets are available
+- Broader Caphe-owned standalone rule coverage, database refresh UX, and Windows standalone artifacts after complete pinned native scanner assets are available
 
 ## Later
 

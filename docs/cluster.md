@@ -21,8 +21,13 @@ caphe cluster submit \
   (--git URL --ref COMMIT_SHA | --archive FILE) \
   --workflow-digest SHA256 \
   [--cpu N] [--memory SIZE] [--timeout DURATION] \
-  [--network disabled|restricted] [--wait]
+  [--network disabled|restricted] [--wait] \
+  [--idempotency-key KEY | --generate-idempotency-key]
 ```
+
+`POST /v1/jobs` accepts an optional `Idempotency-Key` header (8–128 ASCII letters, digits, `.`, `_`, `~`, or `-`, beginning with a letter or digit). Keys are scoped to the authenticated tenant. A retry with the same key and validated request plus the same ZIP bytes returns the original job with `202`; changing the workflow, resource limits, source identity, or ZIP bytes returns `409`. Different tenants may use the same key independently. Without a key, every accepted submission creates a new job. The key is a retry token, not an exactly-once execution guarantee: stale worker leases may cause a job to run again.
+
+For a request that could lose its response, use `--generate-idempotency-key` and save the key printed on stderr before submission. Retry with `--idempotency-key KEY` and the same request, then use `cluster get` and `cluster download` with the returned job ID. A ZIP retry must supply the same bytes. For Git retries, provide `--ref COMMIT_SHA`; resolving a moving HEAD again could select another commit and correctly conflict. For an immutable Git commit, the API reuses an accepted keyed job without fetching the commit again. A new intentional audit should use a new key. Keys expire when their completed jobs are pruned by the configured retention window; after that, reuse may create a new job.
 
 The service enforces exactly one source, full 40- or 64-character Git commit IDs, pre-registered compiled workflow digests, Git host allowlists, compressed and expanded archive limits, file-count limits, resource admission ceilings, job timeouts, worker concurrency, report-size limits, tenant-scoped artifact access, and retention. Clients cannot upload scanner commands or AI settings. ZIPs with a single visible wrapper directory are unwrapped; hidden repository directories such as `.github/` are preserved so workflow-only snapshots remain scannable.
 
@@ -79,7 +84,9 @@ caphe cluster get job-...
 caphe cluster download job-... --output caphe-audit.json
 ```
 
-The client permits plaintext HTTP only for loopback endpoints so bearer tokens are not sent over remote cleartext connections. A reverse proxy or ingress must terminate TLS for remote use.
+The client permits plaintext HTTP only for loopback endpoints so bearer tokens are not sent over remote cleartext connections. Remote use requires TLS at a reverse proxy/ingress or Caphe's opt-in native listener. For a private hop that Caphe owns, pass `--tls-cert` and `--tls-key` together to `caphe cluster serve`, and optionally to `caphe ui`; both listeners then require TLS 1.3. The CLI validates the certificate through the operating system trust store. `--tls-require-pq` limits the listener to X25519MLKEM768 and rejects classical-only clients; use it only after testing every browser and CLI client. Probe both compatible and classical clients with `caphe system tls-probe HOST:PORT` and `--classical-only`. Rotate the PEM pair by replacing the files and restarting the service. Roll back strict mode by removing only `--tls-require-pq`, preserving the certificate and TLS 1.3. The supplied AWS manifests still terminate TLS at ALB and use HTTP on the private backend unless separately configured.
+
+The API writes a tenant-key reservation before the job snapshot and restores missing queue markers for durable queued jobs when it reopens the shared store. A worker also checks for missing markers once a minute; unkeyed jobs must be at least 30 seconds old before repair to avoid racing an active submission. A key currently being processed returns a retryable `503` if another API replica does not finish within five seconds. If a process dies while holding a key lock, that key remains unavailable until an operator verifies that the process has stopped and removes the stale directory under `key-locks/`; the API never steals a potentially live lock. The reservation and queue rely on atomic directory creation and rename on the shared filesystem. Local tests cover two store instances; EFS/RWX atomicity and crash behavior still require a deployment smoke test before production claims.
 
 For tested local Swarm, Compose, and Minikube commands and deployment learnings, see [deployments.md](deployments.md). The installed `caphe ui` workbench supports authenticated run discovery, ZIP submissions, and investigation alongside the API and `caphe cluster` CLI.
 

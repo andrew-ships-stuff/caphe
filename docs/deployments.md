@@ -139,6 +139,8 @@ skips this external suite unless `CAPHE_TEST_ENDPOINT` is supplied. Docker tests
 also check worker network denial against a reachable API container. Kubernetes
 tests wait for Deployment rollouts and check network denial before forwarding.
 
+The Docker integration script also checks the running worker's UID, read-only root filesystem, dropped capabilities, CPU and memory limits, writable scratch directory, and absence of known control-plane credential paths. A local Swarm run on 2026-12-24 passed these checks. These checks verify the supplied deployment; direct host `caphe audit` scanner subprocesses still inherit ordinary user privileges.
+
 The common real-HTTP suite verifies health, missing/invalid authentication,
 workflow registration, unknown workflow rejection, resource admission, denied
 network requests, strict submission JSON, malformed ZIP rejection, archive upload,

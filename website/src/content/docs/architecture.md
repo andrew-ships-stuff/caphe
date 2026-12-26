@@ -34,7 +34,7 @@ The executor chooses runnable tasks only from declared dependencies. Ready tasks
 - A required dependency failure deterministically skips its consumers.
 - A dependency in `optionalNeeds` may fail without blocking its consumer.
 - Retries, timeouts, and resource declarations are bounded during compilation.
-- Re-running creates a new execution record; checkpoint/resume is not implemented.
+- `caphe workflow run LOCKFILE --resume EXECUTION_ID` can reuse eligible completed tasks after checking the target snapshot, tool identity, and stored artifacts. A normal run creates a new execution record.
 
 ## Adapter boundary
 

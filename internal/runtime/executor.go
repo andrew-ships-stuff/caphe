@@ -42,6 +42,7 @@ type TaskResult struct {
 	Error          string     `json:"error,omitempty"`
 	FindingCount   int        `json:"findingCount"`
 	ToolVersion    string     `json:"toolVersion,omitempty"`
+	Reused         bool       `json:"reused,omitempty"`
 }
 
 type TaskEvent struct {
@@ -87,6 +88,17 @@ func (e *Executor) report(event TaskEvent) {
 }
 
 func (e *Executor) Run(ctx context.Context, plan *compiler.Plan, target string) (Manifest, error) {
+	return e.run(ctx, plan, target, "")
+}
+
+func (e *Executor) Resume(ctx context.Context, plan *compiler.Plan, target, executionID string) (Manifest, error) {
+	if executionID == "" {
+		return Manifest{}, fmt.Errorf("resume requires an execution ID")
+	}
+	return e.run(ctx, plan, target, executionID)
+}
+
+func (e *Executor) run(ctx context.Context, plan *compiler.Plan, target, resumeID string) (Manifest, error) {
 	if err := compiler.ValidateLock(plan, e.registry); err != nil {
 		return Manifest{}, err
 	}
@@ -99,18 +111,45 @@ func (e *Executor) Run(ctx context.Context, plan *compiler.Plan, target string) 
 		return Manifest{}, fmt.Errorf("resolve target: %w", err)
 	}
 	abs = info
-	id, err := executionID()
-	if err != nil {
-		return Manifest{}, err
+	targetDigest, snapshotErr := targetSnapshot(abs)
+	var id string
+	oldTasks := map[string]storage.TaskCheckpoint{}
+	if resumeID == "" {
+		id, err = executionID()
+		if err != nil {
+			return Manifest{}, err
+		}
+	} else {
+		id = resumeID
+		checkpoint, err := e.db.GetExecutionCheckpoint(ctx, id)
+		if err != nil {
+			return Manifest{}, err
+		}
+		if snapshotErr != nil || targetDigest == "" || checkpoint.TargetDigest == "" {
+			return Manifest{}, fmt.Errorf("target snapshot unavailable; execution cannot resume")
+		}
+		if checkpoint.WorkflowDigest != plan.Digest || checkpoint.Target != abs || checkpoint.TargetDigest != targetDigest {
+			return Manifest{}, fmt.Errorf("lock or target changed; execution cannot resume")
+		}
+		oldTasks, err = e.db.ListTaskCheckpoints(ctx, id)
+		if err != nil {
+			return Manifest{}, err
+		}
 	}
 	m := Manifest{ExecutionID: id, WorkflowDigest: plan.Digest, Target: abs, Status: "running"}
-	if err := e.db.BeginExecution(ctx, id, plan.Digest, abs); err != nil {
+	if resumeID == "" {
+		if err := e.db.BeginCheckpointExecution(ctx, id, plan.Digest, abs, targetDigest); err != nil {
+			return m, err
+		}
+	} else if err := e.db.ReopenExecution(ctx, id); err != nil {
 		return m, err
 	}
 	states := map[string]TaskResult{}
 	artPaths := map[string]string{}
-	allFindings := []findings.Finding{}
 	findingsByTask := map[string][]findings.Finding{}
+	identities := map[string]string{}
+	toolVersions := map[string]string{}
+	var persistenceErr error
 	planTasks := map[string]compiler.PlanTask{}
 	for _, t := range plan.Tasks {
 		planTasks[t.ID] = t
@@ -119,6 +158,7 @@ func (e *Executor) Run(ctx context.Context, plan *compiler.Plan, target string) 
 	remaining := len(plan.Tasks)
 	for remaining > 0 {
 		ready := []compiler.PlanTask{}
+		progressed := false
 		for _, t := range plan.Tasks {
 			if states[t.ID].Status != StatusPending {
 				continue
@@ -145,13 +185,38 @@ func (e *Executor) Run(ctx context.Context, plan *compiler.Plan, target string) 
 				r.Error = "required dependency did not succeed"
 				states[t.ID] = r
 				remaining--
-				_ = e.db.SaveTask(ctx, id, t.ID, string(r.Status), 0, "", r.ErrorClass, r.Error, 0)
+				progressed = true
+				if err := e.db.SaveTask(ctx, id, t.ID, string(r.Status), 0, "", r.ErrorClass, r.Error, 0); err != nil && persistenceErr == nil {
+					persistenceErr = err
+				}
 				e.report(TaskEvent{Task: t, Result: r, Done: true})
 			} else if depsDone {
+				identity, version := taskReuseIdentity(ctx, e.registry, t, targetDigest, states)
+				identities[t.ID] = identity
+				toolVersions[t.ID] = version
+				if old, ok := oldTasks[t.ID]; ok && old.Status == string(StatusSucceeded) && identity != "" && old.ReuseIdentity == identity {
+					path, artifactErr := e.artifacts.VerifiedPath(old.ArtifactDigest)
+					if artifactErr == nil {
+						fs, findingsErr := e.db.ListFindingsForTask(ctx, id, t.ID)
+						if findingsErr == nil {
+							r := TaskResult{ID: t.ID, Uses: t.Uses, Status: StatusSucceeded, Attempts: old.Attempts, ArtifactDigest: old.ArtifactDigest, DurationMillis: old.DurationMillis, FindingCount: len(fs), ToolVersion: version, Reused: true}
+							states[t.ID] = r
+							artPaths[t.ID] = path
+							findingsByTask[t.ID] = fs
+							remaining--
+							progressed = true
+							e.report(TaskEvent{Task: t, Result: r, Done: true})
+							continue
+						}
+					}
+				}
 				ready = append(ready, t)
 			}
 		}
 		if len(ready) == 0 {
+			if progressed {
+				continue
+			}
 			if remaining > 0 {
 				break
 			}
@@ -190,20 +255,49 @@ func (e *Executor) Run(ctx context.Context, plan *compiler.Plan, target string) 
 				for _, parent := range t.Needs {
 					collect(parent)
 				}
-				for _, n := range t.Needs {
-					if p := artPaths[n]; p != "" {
-						inputs["sbom"] = p
+				for key, value := range t.With {
+					ref, ok := value.(string)
+					if !ok {
+						continue
+					}
+					producer, output, ok := compiler.ParseReference(ref)
+					if !ok {
+						continue
+					}
+					if output == "sbom" {
+						inputs[key] = artPaths[producer]
 					}
 				}
 				mu.Unlock()
 				result, path, fs := e.runTask(ctx, t, abs, inputs, evidence)
-				_ = e.db.SaveTask(ctx, id, t.ID, string(result.Status), result.Attempts, result.ArtifactDigest, result.ErrorClass, result.Error, time.Duration(result.DurationMillis)*time.Millisecond)
+				if old, ok := oldTasks[t.ID]; ok {
+					result.Attempts += old.Attempts
+				}
+				if result.ToolVersion == "" {
+					result.ToolVersion = toolVersions[t.ID]
+				}
+				identity := identities[t.ID]
+				if result.Status != StatusSucceeded {
+					identity = ""
+				}
+				saveErr := e.db.SaveTaskCheckpoint(ctx, id, t.ID, string(result.Status), result.Attempts, result.ArtifactDigest, identity, result.ErrorClass, result.Error, time.Duration(result.DurationMillis)*time.Millisecond, fs)
 				mu.Lock()
+				if saveErr != nil {
+					if persistenceErr == nil {
+						persistenceErr = saveErr
+					}
+					result.Status = StatusFailed
+					result.ErrorClass = "persistence_error"
+					result.Error = "task evidence could not be persisted"
+					result.ArtifactDigest = ""
+					result.FindingCount = 0
+					path = ""
+					fs = nil
+				}
 				states[t.ID] = result
 				if path != "" {
 					artPaths[t.ID] = path
 				}
-				allFindings = append(allFindings, fs...)
 				findingsByTask[t.ID] = fs
 				mu.Unlock()
 				e.report(TaskEvent{Task: t, Result: result, Done: true})
@@ -224,9 +318,25 @@ func (e *Executor) Run(ctx context.Context, plan *compiler.Plan, target string) 
 		if r.Status == StatusFailed && !t.Optional {
 			failed = true
 		}
+		if r.Status == StatusPending || r.Status == StatusRunning {
+			failed = true
+		}
 	}
-	if err := e.db.SaveFindings(ctx, id, allFindings); err != nil {
+	if persistenceErr != nil {
 		failed = true
+	}
+	targetChanged := false
+	if targetDigest != "" {
+		finalDigest, err := targetSnapshot(abs)
+		if err != nil || finalDigest != targetDigest {
+			targetChanged = true
+			failed = true
+			cleanupCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+			defer cancel()
+			if err := e.db.InvalidateExecutionCheckpoint(cleanupCtx, id); err != nil {
+				return m, fmt.Errorf("invalidate changed-target checkpoint: %w", err)
+			}
+		}
 	}
 	if failed {
 		m.Status = "partial_failure"
@@ -235,7 +345,15 @@ func (e *Executor) Run(ctx context.Context, plan *compiler.Plan, target string) 
 	} else {
 		m.Status = "succeeded"
 	}
-	_ = e.db.FinishExecution(ctx, id, m.Status, m)
+	if err := e.db.FinishExecution(ctx, id, m.Status, m); err != nil {
+		return m, fmt.Errorf("finish execution: %w", err)
+	}
+	if persistenceErr != nil {
+		return m, fmt.Errorf("persist task evidence: %w", persistenceErr)
+	}
+	if targetChanged {
+		return m, fmt.Errorf("target changed during execution; checkpoint cannot resume")
+	}
 	if failed {
 		return m, fmt.Errorf("execution completed with required task failures")
 	}

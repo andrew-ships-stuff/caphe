@@ -66,6 +66,7 @@ type Options struct {
 
 type ProgressEvent struct {
 	Kind          string
+	Selected      []string
 	Task          capheruntime.TaskResult
 	FindingCount  int
 	GroupCount    int
@@ -207,6 +208,13 @@ func Run(ctx context.Context, options Options) (Bundle, error) {
 	} else if err := compiler.ValidateLock(plan, options.Registry); err != nil {
 		return Bundle{}, fmt.Errorf("validate workflow lock: %w", err)
 	}
+	selectedScanners := []string{}
+	for _, task := range plan.Tasks {
+		if len(task.Uses) >= len("scanner.") && task.Uses[:len("scanner.")] == "scanner." {
+			selectedScanners = append(selectedScanners, task.Uses)
+		}
+	}
+	reportProgress(options, ProgressEvent{Kind: "coverage_preflight", Selected: selectedScanners})
 	if err := os.MkdirAll(filepath.Join(options.DataDir, "artifacts"), 0o700); err != nil {
 		return Bundle{}, err
 	}
@@ -231,7 +239,7 @@ func Run(ctx context.Context, options Options) (Bundle, error) {
 		return Bundle{}, err
 	}
 	bundle := Bundle{SchemaVersion: SchemaVersion, GeneratedAt: time.Now().UTC(), CapheVersion: options.CapheVersion, Target: prepared.Display, Workflow: options.Workflow, WorkflowDigest: manifest.WorkflowDigest, ExecutionID: manifest.ExecutionID, Status: manifest.Status, Tasks: manifest.Tasks, Findings: items, Metrics: Metrics{BySeverity: map[string]int{}, ByTool: map[string]int{}}}
-	bundle.Coverage = scanCoverage(manifest.Tasks)
+	bundle.Coverage = scanCoverage(plan, manifest.Tasks)
 	bundle.ObservationScope = "scanner observations in the current snapshot; exploitability is not verified"
 	for _, item := range items {
 		bundle.Metrics.Findings++
