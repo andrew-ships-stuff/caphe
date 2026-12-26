@@ -88,11 +88,16 @@ jobs:
           fi
           go build -tags bundled -trimpath -ldflags="$ldflags" -o "dist/package/$binary" ./cmd/caphe
           cp LICENSE README.md dist/package/
+          if [[ "$GOOS" == windows ]]; then
+            cp scripts/install-tools.ps1 dist/package/
+          else
+            cp scripts/install-tools.sh dist/package/
+          fi
           archive="caphe_${CAPHE_PACKAGE_VERSION}_${GOOS}_${GOARCH}"
           if [[ "$ARCHIVE_FORMAT" == zip ]]; then
-            (cd dist/package && zip -q "../${archive}.zip" caphe.exe LICENSE README.md)
+            (cd dist/package && zip -q "../${archive}.zip" caphe.exe LICENSE README.md install-tools.ps1)
           else
-            tar -C dist/package -czf "dist/${archive}.tar.gz" caphe LICENSE README.md
+            tar -C dist/package -czf "dist/${archive}.tar.gz" caphe LICENSE README.md install-tools.sh
           fi
       - name: Upload package
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

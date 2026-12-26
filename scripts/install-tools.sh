@@ -10,6 +10,10 @@ SYFT_VERSION="1.57.1"
 GRYPE_VERSION="0.121.3"
 GITLEAKS_VERSION="8.30.1"
 OPENGREP_VERSION="2.2.0"
+ZIZMOR_VERSION="1.33.1"
+OPA_VERSION="1.23.3"
+OSV_VERSION="2.8.1"
+KUBESCAPE_VERSION="4.0.23"
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -97,6 +101,16 @@ install_release_binary() {
   echo "Installed $name $version to $BIN_DIR/$name"
 }
 
+install_direct_binary() {
+  local name="$1" repo="$2" version="$3" asset="$4" expected="$5" actual
+  curl -fsSL "https://github.com/$repo/releases/download/v${version}/${asset}" -o "$tmp_dir/$asset"
+  actual=$(sha256_of "$tmp_dir/$asset")
+  [[ "$actual" == "$expected" ]] || { echo "checksum mismatch for $asset" >&2; return 1; }
+  install -m 0755 "$tmp_dir/$asset" "$BIN_DIR/$name"
+  "$BIN_DIR/$name" version >/dev/null 2>&1 || "$BIN_DIR/$name" --version >/dev/null 2>&1 || { echo "$name failed its version check" >&2; return 1; }
+  echo "Installed $name $version to $BIN_DIR/$name"
+}
+
 install_syft() {
   local asset expected
   case "$os-$arch" in
@@ -151,6 +165,54 @@ install_opengrep() {
   echo "Installed opengrep $OPENGREP_VERSION to $BIN_DIR/opengrep"
 }
 
+install_zizmor() {
+  local asset expected
+  case "$os-$arch" in
+    linux-amd64) asset="zizmor-x86_64-unknown-linux-gnu.tar.gz"; expected="3e6a301c7a820a2501915f5a9de8c0486da82bdec7965f068477538a98743d43" ;;
+    linux-arm64) asset="zizmor-aarch64-unknown-linux-gnu.tar.gz"; expected="aa487c792a7cbbe86e4f8dccd3b66de33b3b51813c090aaa0842d7ea08a3fc35" ;;
+    darwin-amd64) asset="zizmor-x86_64-apple-darwin.tar.gz"; expected="8b609d38243c6dd6ddd29bf93d02d886eb507383fe4735b1cde73e66e4de4f29" ;;
+    darwin-arm64) asset="zizmor-aarch64-apple-darwin.tar.gz"; expected="68516d45723aac36e9c87c47d56e8418009fcb919c6ceb44514d85b9d0c1c011" ;;
+    *) echo "no pinned zizmor binary for $os/$arch" >&2; return 2 ;;
+  esac
+  install_release_binary zizmor zizmorcore/zizmor "$ZIZMOR_VERSION" "$asset" "$expected"
+}
+
+install_opa() {
+  local asset="opa_${os}_${arch}" expected
+  case "$os-$arch" in
+    linux-amd64) expected="c6baaefd4d426a92ec01dad00aa0602c5c7feada316d6d0939b1222adfeda022" ;;
+    linux-arm64) expected="8b9501c680ffe9dc083fc396a530ae7e6992e57c99b09ef50b52a14ce95dffec" ;;
+    darwin-amd64) expected="dd9596c39197c7aed6d828c96e44dab7014897f0dc50de1cb2f9c62a7fb8198d" ;;
+    darwin-arm64) expected="25bb390076004088c21f5f8ecf99ff75f3d7510a208217301d8d009bc7d384f1" ;;
+    *) echo "no pinned opa binary for $os/$arch" >&2; return 2 ;;
+  esac
+  install_direct_binary opa open-policy-agent/opa "$OPA_VERSION" "$asset" "$expected"
+}
+
+install_osv_scanner() {
+  local asset="osv-scanner_${os}_${arch}" expected
+  case "$os-$arch" in
+    linux-amd64) expected="57f5f728d1d2e5fe74c38e9e900d3ce707316b206360cfc3a798eb997d183b1f" ;;
+    linux-arm64) expected="883a9bd165b837e92a745ec87d7a307d663420009f553d1a78415a399a7d63fc" ;;
+    darwin-amd64) expected="a4c9f489224ef5e0696fb7bb4d85bacdf24b668107af0c072f91298d68662c45" ;;
+    darwin-arm64) expected="93c32a5854767fe0d99a5065ee082d9d9f62a20499b3dae2d0d7d21e62d84fe5" ;;
+    *) echo "no pinned osv-scanner binary for $os/$arch" >&2; return 2 ;;
+  esac
+  install_direct_binary osv-scanner google/osv-scanner "$OSV_VERSION" "$asset" "$expected"
+}
+
+install_kubescape() {
+  local asset="kubescape_${KUBESCAPE_VERSION}_${os}_${arch}" expected
+  case "$os-$arch" in
+    linux-amd64) expected="f45a23693afc143b0930bc8980c392f575fb9f833e17322ea8ba6e90aa4083b2" ;;
+    linux-arm64) expected="566daed2ffb4526d3f871432f0782be2e4a2a63aad051169daca7a6276aeffaf" ;;
+    darwin-amd64) expected="07cf552eee77faf692a27c0e6e34a5c9ac8a0269f361387c97372589fd9b67da" ;;
+    darwin-arm64) expected="bc7cb899df58bc9c8bf20d2f64f8f3f576e16328cbfe682e5ccb0b25fccbda59" ;;
+    *) echo "no pinned kubescape binary for $os/$arch" >&2; return 2 ;;
+  esac
+  install_direct_binary kubescape kubescape/kubescape "$KUBESCAPE_VERSION" "$asset" "$expected"
+}
+
 IFS=',' read -r -a requested <<< "$TOOLS"
 for tool in "${requested[@]}"; do
   case "$tool" in
@@ -161,6 +223,10 @@ for tool in "${requested[@]}"; do
     grype) install_grype ;;
     gitleaks) install_gitleaks ;;
     opengrep) install_opengrep ;;
+    zizmor) install_zizmor ;;
+    opa) install_opa ;;
+    osv-scanner) install_osv_scanner ;;
+    kubescape) install_kubescape ;;
     *) echo "unsupported managed tool: $tool" >&2; exit 2 ;;
   esac
 done

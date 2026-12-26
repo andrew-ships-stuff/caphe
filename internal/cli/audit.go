@@ -194,7 +194,7 @@ func progressReason(message, class string) string {
 }
 
 func scannerInstallSuggestion(uses string) string {
-	if tool := managedScannerTools[uses]; tool != "" {
+	if tool := managedScannerTool(uses); tool != "" {
 		return managedScannerFix(tool)
 	}
 	if strings.HasPrefix(uses, "scanner.") {

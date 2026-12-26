@@ -24,11 +24,25 @@ const (
 )
 
 var managedScannerTools = map[string]string{
-	"scanner.opengrep": "opengrep",
-	"scanner.gitleaks": "gitleaks",
-	"scanner.grype":    "grype",
-	"scanner.poutine":  "poutine",
-	"scanner.syft":     "syft",
+	"scanner.opengrep":  "opengrep",
+	"scanner.gitleaks":  "gitleaks",
+	"scanner.grype":     "grype",
+	"scanner.poutine":   "poutine",
+	"scanner.syft":      "syft",
+	"scanner.zizmor":    "zizmor",
+	"scanner.opa":       "opa",
+	"scanner.osv":       "osv-scanner",
+	"scanner.kubescape": "kubescape",
+}
+
+func managedScannerTool(id string) string {
+	name := managedScannerTools[id]
+	if runtime.GOOS == "windows" {
+		if name == "poutine" || (runtime.GOARCH == "arm64" && (name == "grype" || name == "opengrep" || name == "zizmor" || name == "opa")) {
+			return ""
+		}
+	}
+	return name
 }
 
 func (a *app) localAIStatus() (map[string]any, error) {
@@ -49,7 +63,7 @@ func doctorSuggestions(tools []adapters.ToolInfo, inferenceStatus inferenceRepor
 		if tool.Available {
 			continue
 		}
-		if name := managedScannerTools[tool.ID]; name != "" {
+		if name := managedScannerTool(tool.ID); name != "" {
 			missingManaged = append(missingManaged, name)
 			continue
 		}
@@ -66,7 +80,7 @@ func doctorSuggestions(tools []adapters.ToolInfo, inferenceStatus inferenceRepor
 		suggestions = append(suggestions, doctorSuggestion{
 			Title:     "Install the missing checksum-pinned managed tools",
 			Reason:    "--fix writes only to Caphe's cache and uses the reviewed versions and SHA-256 pins in this checkout.",
-			Commands:  []string{"caphe doctor --fix", fmt.Sprintf("export PATH=\"%s:$PATH\"", managedToolBin())},
+			Commands:  []string{"caphe doctor --fix"},
 			Automatic: true,
 		})
 	}
@@ -127,7 +141,7 @@ func (a *app) applyDoctorFixes(ctx context.Context, tools []adapters.ToolInfo, r
 	requested := []string{}
 	for _, tool := range tools {
 		if !tool.Available {
-			if managed := managedScannerTools[tool.ID]; managed != "" {
+			if managed := managedScannerTool(tool.ID); managed != "" {
 				requested = append(requested, managed)
 			}
 		}
@@ -157,7 +171,8 @@ func (a *app) installManagedTools(ctx context.Context, requested []string) error
 		return err
 	}
 	binDir := managedToolBin()
-	command := exec.CommandContext(ctx, "bash", installer, "--bin-dir", binDir, "--tools", strings.Join(requested, ","))
+	name, args := managedInstallerCommand(installer, binDir, requested)
+	command := exec.CommandContext(ctx, name, args...)
 	command.Stdout = a.stderr
 	command.Stderr = a.stderr
 	if err := command.Run(); err != nil {
@@ -184,7 +199,7 @@ func findManagedInstaller() (string, error) {
 		return "", err
 	}
 	for {
-		candidate := filepath.Join(dir, "scripts", "install-tools.sh")
+		candidate := filepath.Join(dir, "scripts", managedInstallerName())
 		module := filepath.Join(dir, "go.mod")
 		if fileContains(module, "module github.com/andrew-ships-stuff/caphe") {
 			if info, statErr := os.Stat(candidate); statErr == nil && !info.IsDir() {
@@ -199,8 +214,9 @@ func findManagedInstaller() (string, error) {
 	}
 	if executable, executableErr := os.Executable(); executableErr == nil {
 		for _, candidate := range []string{
-			filepath.Join(filepath.Dir(executable), "..", "libexec", "install-tools.sh"),
-			filepath.Join(filepath.Dir(executable), "..", "libexec", "caphe", "install-tools.sh"),
+			filepath.Join(filepath.Dir(executable), managedInstallerName()),
+			filepath.Join(filepath.Dir(executable), "..", "libexec", managedInstallerName()),
+			filepath.Join(filepath.Dir(executable), "..", "libexec", "caphe", managedInstallerName()),
 		} {
 			if info, statErr := os.Stat(candidate); statErr == nil && !info.IsDir() {
 				return filepath.Clean(candidate), nil
@@ -208,6 +224,20 @@ func findManagedInstaller() (string, error) {
 		}
 	}
 	return "", fmt.Errorf("managed installer not found; reinstall Caphe or run from a Caphe source checkout")
+}
+
+func managedInstallerName() string {
+	if runtime.GOOS == "windows" {
+		return "install-tools.ps1"
+	}
+	return "install-tools.sh"
+}
+
+func managedInstallerCommand(installer, binDir string, requested []string) (string, []string) {
+	if runtime.GOOS == "windows" {
+		return "powershell.exe", []string{"-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", installer, "-BinDir", binDir, "-Tools", strings.Join(requested, ",")}
+	}
+	return "bash", []string{installer, "--bin-dir", binDir, "--tools", strings.Join(requested, ",")}
 }
 
 func fileContains(path, wanted string) bool {

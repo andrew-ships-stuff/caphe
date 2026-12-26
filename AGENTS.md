@@ -97,12 +97,16 @@ Every external binary/model is pinned with an explicit version **and** sha256. N
 |---|---|---|
 | poutine | 1.1.4 | `scripts/install-tools.sh` (upstream checksums) |
 | opengrep (standalone only) | 2.2.0 | `scripts/embed-standalone/main.go` (per-platform release SHA-256) |
-| actionlint | 1.7.8 | `scripts/install-tools.sh` (upstream checksums) |
-| syft | 1.57.1 | `scripts/install-tools.sh` (hardcoded per-platform sha256) |
-| grype | 0.121.3 | `scripts/install-tools.sh` (hardcoded per-platform sha256) |
-| gitleaks | 8.30.1 | `scripts/install-tools.sh` (hardcoded per-platform sha256) |
-| Opengrep | 2.2.0 | `scripts/install-tools.sh` (upstream release asset SHA-256) |
-| llama.cpp (`llama-server`) | b12359 | `scripts/install-tools.sh` **must match** `managedLlamaPinnedVersion` in `internal/inference/serve.go` |
+| actionlint | 1.7.8 | `scripts/install-tools.sh`, `scripts/install-tools.ps1` (upstream checksums / per-platform SHA-256) |
+| syft | 1.57.1 | `scripts/install-tools.sh`, `scripts/install-tools.ps1` (hardcoded per-platform SHA-256) |
+| grype | 0.121.3 | `scripts/install-tools.sh`, `scripts/install-tools.ps1` (hardcoded per-platform SHA-256; Windows amd64 only) |
+| gitleaks | 8.30.1 | `scripts/install-tools.sh`, `scripts/install-tools.ps1` (hardcoded per-platform SHA-256) |
+| Opengrep | 2.2.0 | `scripts/install-tools.sh`, `scripts/install-tools.ps1` (upstream release asset SHA-256; Windows amd64 only) |
+| Zizmor (optional) | 1.33.1 | `scripts/install-tools.sh`, `scripts/install-tools.ps1` (per-platform release SHA-256) |
+| OPA (optional) | 1.23.3 | `scripts/install-tools.sh`, `scripts/install-tools.ps1` (per-platform release SHA-256) |
+| OSV-Scanner (optional) | 2.8.1 | `scripts/install-tools.sh`, `scripts/install-tools.ps1` (per-platform release SHA-256) |
+| Kubescape (optional) | 4.0.23 | `scripts/install-tools.sh`, `scripts/install-tools.ps1` (per-platform release SHA-256) |
+| llama.cpp (`llama-server`) | b12359 | `scripts/install-tools.sh`, `scripts/install-tools.ps1` **must match** `managedLlamaPinnedVersion` in `internal/inference/serve.go` |
 | AI dogfood model | Qwen2.5-1.5B-Instruct Q4_K_M | `.github/workflows/caphe-pr.yml` `ai-model-url` + `ai-model-digest` |
 | Grype standalone database | active v6 snapshot | `scripts/embed-standalone/main.go` selects via pinned Grype and verifies the published SHA-256; the release manifest records its URL, build time, and digest |
 | GitHub Actions | pinned by commit SHA | `.github/workflows/*.yml` (Dependabot bumps these) |

@@ -3,6 +3,7 @@ package cli
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -50,6 +51,19 @@ func TestOpengrepUsesManagedInstaller(t *testing.T) {
 	}
 }
 
+func TestManagedScannerToolPlatformAvailability(t *testing.T) {
+	if got := managedScannerTool("scanner.zizmor"); runtime.GOOS != "windows" || runtime.GOARCH == "amd64" {
+		if got != "zizmor" {
+			t.Fatalf("zizmor managed tool = %q", got)
+		}
+	} else if got != "" {
+		t.Fatalf("unsupported Windows/arm64 zizmor managed tool = %q", got)
+	}
+	if runtime.GOOS == "windows" && managedScannerTool("scanner.poutine") != "" {
+		t.Fatal("Poutine has no pinned Windows asset")
+	}
+}
+
 func TestManagedToolBinHonorsOverride(t *testing.T) {
 	t.Setenv("CAPHE_TOOL_BIN", "/tmp/caphe-tools")
 	if got := managedToolBin(); got != "/tmp/caphe-tools" {
@@ -62,8 +76,20 @@ func TestFindManagedInstallerFromRepository(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.HasSuffix(filepath.ToSlash(path), "scripts/install-tools.sh") {
+	if !strings.HasSuffix(filepath.ToSlash(path), "scripts/"+managedInstallerName()) {
 		t.Fatalf("unexpected installer: %s", path)
+	}
+}
+
+func TestManagedInstallerCommand(t *testing.T) {
+	name, args := managedInstallerCommand("/tmp/installer", "/tmp/tools", []string{"gitleaks", "zizmor"})
+	joined := strings.Join(args, " ")
+	if runtime.GOOS == "windows" {
+		if name != "powershell.exe" || !strings.Contains(joined, "-File /tmp/installer -BinDir /tmp/tools -Tools gitleaks,zizmor") {
+			t.Fatalf("Windows installer command = %q %q", name, joined)
+		}
+	} else if name != "bash" || !strings.Contains(joined, "--bin-dir /tmp/tools --tools gitleaks,zizmor") {
+		t.Fatalf("POSIX installer command = %q %q", name, joined)
 	}
 }
 

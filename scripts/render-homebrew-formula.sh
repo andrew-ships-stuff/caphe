@@ -59,6 +59,7 @@ class Caphe < Formula
 
   def install
     bin.install "caphe"
+    libexec.install "install-tools.sh"
   end
 
   test do
