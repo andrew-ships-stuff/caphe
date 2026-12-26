@@ -32,6 +32,8 @@ class RenderLambdaTest(unittest.TestCase):
         mapping = definitions["sqs-event-source.json"]
         self.assertEqual(function["FileSystemConfigs"][0]["LocalMountPath"], "/mnt/caphe")
         self.assertEqual(function["Environment"]["Variables"]["CAPHE_CLUSTER_ROOT"], "/mnt/caphe")
+        self.assertEqual(function["Environment"]["Variables"]["GRYPE_DB_CACHE_DIR"], "/mnt/caphe/grype-db")
+        self.assertEqual(function["Environment"]["Variables"]["GRYPE_DB_AUTO_UPDATE"], "false")
         self.assertEqual(mapping["FunctionResponseTypes"], ["ReportBatchItemFailures"])
         self.assertEqual(mapping["BatchSize"], 1)
 

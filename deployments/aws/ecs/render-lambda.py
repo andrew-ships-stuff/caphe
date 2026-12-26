@@ -40,7 +40,14 @@ def render(args):
         "EphemeralStorage": {"Size": args.ephemeral_storage},
         "VpcConfig": {"SubnetIds": args.subnet, "SecurityGroupIds": args.security_group},
         "FileSystemConfigs": [{"Arn": args.access_point_arn, "LocalMountPath": "/mnt/caphe"}],
-        "Environment": {"Variables": {"CAPHE_CLUSTER_ROOT": "/mnt/caphe", "CAPHE_NETWORK_ENFORCED": "true"}},
+        "Environment": {"Variables": {
+            "CAPHE_CLUSTER_ROOT": "/mnt/caphe",
+            "CAPHE_NETWORK_ENFORCED": "true",
+            "SYFT_CHECK_FOR_APP_UPDATE": "false",
+            "GRYPE_CHECK_FOR_APP_UPDATE": "false",
+            "GRYPE_DB_AUTO_UPDATE": "false",
+            "GRYPE_DB_CACHE_DIR": "/mnt/caphe/grype-db",
+        }},
     }
     mapping = {
         "FunctionName": args.function_name,
