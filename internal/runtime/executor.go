@@ -325,6 +325,19 @@ func (e *Executor) run(ctx context.Context, plan *compiler.Plan, target, resumeI
 	if persistenceErr != nil {
 		failed = true
 	}
+	targetChanged := false
+	if targetDigest != "" {
+		finalDigest, err := targetSnapshot(abs)
+		if err != nil || finalDigest != targetDigest {
+			targetChanged = true
+			failed = true
+			cleanupCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+			defer cancel()
+			if err := e.db.InvalidateExecutionCheckpoint(cleanupCtx, id); err != nil {
+				return m, fmt.Errorf("invalidate changed-target checkpoint: %w", err)
+			}
+		}
+	}
 	if failed {
 		m.Status = "partial_failure"
 	} else if incomplete {
@@ -337,6 +350,9 @@ func (e *Executor) run(ctx context.Context, plan *compiler.Plan, target, resumeI
 	}
 	if persistenceErr != nil {
 		return m, fmt.Errorf("persist task evidence: %w", persistenceErr)
+	}
+	if targetChanged {
+		return m, fmt.Errorf("target changed during execution; checkpoint cannot resume")
 	}
 	if failed {
 		return m, fmt.Errorf("execution completed with required task failures")

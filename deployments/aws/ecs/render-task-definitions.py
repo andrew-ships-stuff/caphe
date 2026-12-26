@@ -5,10 +5,10 @@ import argparse
 import json
 import re
 from pathlib import Path
-from urllib.parse import urlparse
 
 
 IMAGE = re.compile(r"^[^\s]+@sha256:[0-9a-f]{64}$")
+SQS_QUEUE = re.compile(r"^https://sqs(?:-fips)?\.[a-z0-9-]+\.amazonaws\.com(?:\.cn)?/[0-9]{12}/[A-Za-z0-9_-]{1,80}(?:\.fifo)?$")
 
 
 def task(family, cpu, memory, region, execution_role, task_role, architecture, volume, containers):
@@ -46,9 +46,8 @@ def render(args):
     if lambda_worker and not queue_url:
         raise ValueError("Lambda worker mode requires an SQS queue URL")
     if queue_url:
-        parsed = urlparse(queue_url)
-        if parsed.scheme != "https" or not parsed.netloc or parsed.username or parsed.password or parsed.query or parsed.fragment:
-            raise ValueError("SQS queue URL must use HTTPS without credentials or query")
+        if not SQS_QUEUE.fullmatch(queue_url):
+            raise ValueError("SQS queue URL must be a regional AWS HTTPS queue URL")
     volume = {
         "name": "cluster-data",
         "efsVolumeConfiguration": {
@@ -110,6 +109,8 @@ def render(args):
             "cluster", "sqs", "worker", "--queue-url=" + queue_url,
             "--root=/var/lib/caphe/cluster", "--network-enforced",
         ]
+        if queue_url.endswith(".fifo"):
+            worker["command"].append("--concurrency=1")
     db_update = {
         "name": "grype-db-update",
         "image": args.cluster_image,

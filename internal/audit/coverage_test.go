@@ -26,15 +26,17 @@ func TestCoverageDistinguishesScannerOutcomes(t *testing.T) {
 		{ID: "missing", Uses: "scanner.gitleaks"},
 		{ID: "bad-data", Uses: "scanner.grype"},
 		{ID: "bad-rules", Uses: "scanner.opengrep", With: map[string]any{"ruleset": "caphe:standalone-rules"}},
+		{ID: "blocked", Uses: "scanner.grype"},
 	}}
 	tasks := []capheruntime.TaskResult{
 		{ID: "clean", Status: capheruntime.StatusSucceeded, ToolVersion: "1.0"},
 		{ID: "missing", Status: capheruntime.StatusSkipped, ErrorClass: "tool_unavailable", Error: "scanner unavailable"},
 		{ID: "bad-data", Status: capheruntime.StatusFailed, ErrorClass: "execution_error", Error: "database expired"},
 		{ID: "bad-rules", Status: capheruntime.StatusFailed, ErrorClass: "execution_error", Error: "ruleset missing"},
+		{ID: "blocked", Status: capheruntime.StatusSkipped, ErrorClass: "dependency_failed", Error: "upstream scanner failed"},
 	}
 	c := scanCoverage(plan, tasks)
-	if c.Complete || len(c.Scanners) != 4 || len(c.Succeeded) != 1 || len(c.Unavailable) != 1 || len(c.Failed) != 2 {
+	if c.Complete || len(c.Scanners) != 5 || len(c.Succeeded) != 1 || len(c.Unavailable) != 1 || len(c.Failed) != 3 {
 		t.Fatalf("unexpected coverage: %+v", c)
 	}
 	if got := c.Scanners[0]; got.Status != capheruntime.StatusSucceeded || got.Availability != "available" || got.FindingCount != 0 || got.ToolVersion != "1.0" {
@@ -48,5 +50,8 @@ func TestCoverageDistinguishesScannerOutcomes(t *testing.T) {
 	}
 	if got := c.Scanners[3]; got.ConfiguredRuleset != "caphe:standalone-rules" || got.Reason != "ruleset missing" {
 		t.Fatalf("bad ruleset: %+v", got)
+	}
+	if got := c.Scanners[4]; got.Availability != "unknown" || got.Reason != "upstream scanner failed" {
+		t.Fatalf("blocked scanner: %+v", got)
 	}
 }

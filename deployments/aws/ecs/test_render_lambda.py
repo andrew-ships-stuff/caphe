@@ -50,7 +50,7 @@ class RenderLambdaTest(unittest.TestCase):
             MODULE.render(args)
 
     def test_rejects_out_of_range_resources_and_invalid_network_ids(self):
-        for field, value in (("memory", 10241), ("ephemeral_storage", 10241), ("timeout", 901), ("subnet", ["not-a-subnet"])):
+        for field, value in (("memory", 10241), ("ephemeral_storage", 10241), ("timeout", 901), ("timeout", 839), ("subnet", ["not-a-subnet"])):
             with self.subTest(field=field):
                 args = self.args()
                 setattr(args, field, value)

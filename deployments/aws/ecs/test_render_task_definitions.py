@@ -71,6 +71,18 @@ class TaskDefinitionsTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "HTTPS"):
             module.render(args)
 
+    def test_sqs_mode_rejects_non_aws_endpoint(self):
+        args = self.args()
+        args.sqs_queue_url = "https://example.invalid/123456789012/caphe-jobs"
+        with self.assertRaisesRegex(ValueError, "AWS HTTPS"):
+            module.render(args)
+
+    def test_fifo_worker_uses_one_queue_slot(self):
+        args = self.args()
+        args.sqs_queue_url = "https://sqs.us-west-2.amazonaws.com/123456789012/caphe-jobs.fifo"
+        worker = module.render(args)["worker.json"]["containerDefinitions"][0]
+        self.assertIn("--concurrency=1", worker["command"])
+
     def test_lambda_mode_caps_admitted_job_timeout(self):
         args = self.args()
         args.sqs_queue_url = "https://sqs.us-west-2.amazonaws.com/123456789012/caphe-jobs"

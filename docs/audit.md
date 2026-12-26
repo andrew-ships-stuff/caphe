@@ -24,7 +24,7 @@ The default outputs are `caphe-audit.json`, `caphe-audit.sarif`, `caphe-audit.md
 
 | Field | Meaning |
 | --- | --- |
-| `status`, `coverage` | run status and scanner coverage: `complete` requires at least one succeeded scanner and zero unavailable or failed scanner tasks. Skipped scanners land in `unavailable`, failed ones in `failed`; either makes the audit `incomplete` while retaining all available evidence. `coverage.scanners` records each selected scanner's outcome, inferred availability, observed version (or `unknown`), configured ruleset, finding count, and failure reason. Rule and vulnerability-data identity remains `unknown` when the runtime cannot verify it. |
+| `status`, `coverage` | run status and scanner coverage: `complete` requires at least one succeeded scanner and zero unavailable or failed scanner tasks. A scanner skipped because its optional tool is absent lands in `unavailable`; a failed scanner or one blocked by a failed dependency lands in `failed`. Either makes the audit `incomplete` while retaining all available evidence. `coverage.scanners` records each selected scanner's outcome, inferred availability, observed version (or `unknown`), configured ruleset, finding count, and failure reason. Rule and vulnerability-data identity remains `unknown` when the runtime cannot verify it. |
 | `tasks` | per-task runtime results (status, findings, duration, errors) |
 | `findings`, `metrics` | normalized findings plus counts by severity, by tool, and model calls |
 | `groups` | deterministic, deduplicated remediation groups (package@version → fix versions, collapsed rule+location occurrences, tallied advisories with NVD/GitHub/OSV/Opengrep-registry links) |

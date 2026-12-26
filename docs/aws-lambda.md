@@ -59,6 +59,8 @@ aws lambda create-event-source-mapping --cli-input-json file:///tmp/caphe-lambda
 
 For Lambda-only workers, render the ECS control task with `--sqs-queue-url URL --lambda-worker` and create **only** the control ECS service plus the Grype database update schedule. `--lambda-worker` caps API-admitted job timeouts at 14 minutes, leaving a minute below the generated 15-minute function timeout for startup and reporting. Keep worker inference disabled in this mode. Increase function memory and temporary storage only after measuring the pinned scanner set; the image must fit [Lambda's container image size quota](https://docs.aws.amazon.com/lambda/latest/dg/gettingstarted-limits.html). Update the function with a new image digest and wait for the update to finish before routing new messages to it.
 
+The renderer requires a 15-minute function timeout because the paired ECS API template admits jobs lasting up to 14 minutes. Changing that limit requires changing both templates together and preserving time for startup and reporting.
+
 The renderer points Grype at `/mnt/caphe/grype-db` on EFS and disables automatic database and tool update checks in the function. Run the scheduled Grype updater before processing jobs and verify its database is current. Scanner coverage in each bundle still records a missing or stale database.
 
 ## Validate before production

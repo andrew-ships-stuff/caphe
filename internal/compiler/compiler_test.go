@@ -92,6 +92,38 @@ spec: {target: {type: repository}, tasks: [{id: a, uses: core.normalize}]}
 	}
 }
 
+func TestRehashedUnsafeLockRejected(t *testing.T) {
+	base, err := compileYAML(t, `apiVersion: caphe.dev/v1alpha1
+kind: SecurityWorkflow
+metadata: {name: test, version: "1"}
+spec: {target: {type: repository}, tasks: [{id: a, uses: core.normalize}, {id: b, uses: core.correlate, needs: [a]}]}
+`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	registry := adapters.NewRegistry(adapters.NewCore("core.normalize"), adapters.NewCore("core.correlate"))
+	if err := ValidateLock(base, registry); err != nil {
+		t.Fatalf("compiled lock rejected: %v", err)
+	}
+	for _, mutate := range []func(*Plan){
+		func(p *Plan) { p.Tasks[0].Runtime.Retries = 99 },
+		func(p *Plan) { p.Tasks[1].Needs = []string{"missing"} },
+		func(p *Plan) { p.Tasks[0].With = map[string]any{"command": "unsafe"} },
+		func(p *Plan) { p.Tasks[0].OutputSchema = map[string]string{"fake": "artifact"} },
+	} {
+		copy := *base
+		copy.Tasks = append([]PlanTask(nil), base.Tasks...)
+		mutate(&copy)
+		copy.Digest, err = Digest(&copy)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := ValidateLock(&copy, registry); err == nil {
+			t.Fatalf("rehashed unsafe lock accepted: %+v", copy.Tasks)
+		}
+	}
+}
+
 func TestUndeclaredTaskReferenceRejected(t *testing.T) {
 	src := `apiVersion: caphe.dev/v1alpha1
 kind: SecurityWorkflow

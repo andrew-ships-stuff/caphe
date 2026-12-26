@@ -32,6 +32,22 @@ type resumeAdapter struct {
 	failFirst bool
 }
 
+type mutatingResumeAdapter struct {
+	resumeAdapter
+	source string
+}
+
+func (a mutatingResumeAdapter) Execute(ctx context.Context, request adapters.Request) (adapters.Result, error) {
+	result, err := a.resumeAdapter.Execute(ctx, request)
+	if err != nil {
+		return result, err
+	}
+	if err := os.WriteFile(a.source, []byte("changed during scan"), 0o600); err != nil {
+		return adapters.Result{}, err
+	}
+	return result, nil
+}
+
 func (a resumeAdapter) Detect(context.Context) adapters.ToolInfo {
 	return adapters.ToolInfo{ID: a.id, Available: true, Path: a.path, Version: "test-v1"}
 }
@@ -135,6 +151,48 @@ spec:
 	}
 }
 
+func TestChangedTargetDuringExecutionCannotResume(t *testing.T) {
+	root := t.TempDir()
+	target := filepath.Join(root, "target")
+	if err := os.Mkdir(target, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	source := filepath.Join(target, "source.go")
+	if err := os.WriteFile(source, []byte("original"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	tool := filepath.Join(root, "tool")
+	if err := os.WriteFile(tool, []byte("tool-v1"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	db, err := storage.Open(filepath.Join(root, "state.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	calls := 0
+	registry := adapters.NewRegistry(mutatingResumeAdapter{resumeAdapter: resumeAdapter{fixedAdapter: fixedAdapter{id: "scanner.syft"}, path: tool, calls: &calls}, source: source})
+	definition, err := workflow.Parse([]byte("apiVersion: caphe.dev/v1alpha1\nkind: SecurityWorkflow\nmetadata: {name: test, version: '1'}\nspec: {target: {type: repository}, tasks: [{id: scan, uses: scanner.syft}]}"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	plan, err := compiler.New(registry).Compile(definition)
+	if err != nil {
+		t.Fatal(err)
+	}
+	executor := New(registry, artifacts.New(filepath.Join(root, "artifacts")), db, 1)
+	first, err := executor.Run(t.Context(), plan, target)
+	if err == nil || first.Status != "partial_failure" || calls != 1 {
+		t.Fatalf("mutating run: %+v err=%v calls=%d", first, err, calls)
+	}
+	if err := os.WriteFile(source, []byte("original"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := executor.Resume(t.Context(), plan, target, first.ExecutionID); err == nil || calls != 1 {
+		t.Fatalf("changed-target checkpoint was reusable: err=%v calls=%d", err, calls)
+	}
+}
+
 func (a ioAdapter) Execute(_ context.Context, req adapters.Request) (adapters.Result, error) {
 	if a.seen != nil {
 		b, err := os.ReadFile(req.Inputs["input"])
@@ -148,6 +206,10 @@ func (a ioAdapter) Execute(_ context.Context, req adapters.Request) (adapters.Re
 
 func TestDeclaredSBOMProducerControlsInput(t *testing.T) {
 	dir := t.TempDir()
+	target := filepath.Join(dir, "target")
+	if err := os.Mkdir(target, 0o700); err != nil {
+		t.Fatal(err)
+	}
 	db, err := storage.Open(filepath.Join(dir, "state.db"))
 	if err != nil {
 		t.Fatal(err)
@@ -179,7 +241,7 @@ spec:
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := New(reg, artifacts.New(filepath.Join(dir, "artifacts")), db, 2).Run(t.Context(), p, dir); err != nil {
+	if _, err := New(reg, artifacts.New(filepath.Join(dir, "artifacts")), db, 2).Run(t.Context(), p, target); err != nil {
 		t.Fatal(err)
 	}
 	if seen != "chosen" {
@@ -206,6 +268,10 @@ func TestOptionalFailureIsNotUnavailable(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			dir := t.TempDir()
+			target := filepath.Join(dir, "target")
+			if err := os.Mkdir(target, 0o700); err != nil {
+				t.Fatal(err)
+			}
 			store, err := storage.Open(filepath.Join(dir, "state.db"))
 			if err != nil {
 				t.Fatal(err)
@@ -224,7 +290,7 @@ func TestOptionalFailureIsNotUnavailable(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			manifest, err := New(registry, artifacts.New(filepath.Join(dir, "artifacts")), store, 1).Run(t.Context(), plan, dir)
+			manifest, err := New(registry, artifacts.New(filepath.Join(dir, "artifacts")), store, 1).Run(t.Context(), plan, target)
 			if err != nil || manifest.Status != "incomplete" || manifest.Tasks[0].Status != tc.status {
 				t.Fatalf("manifest=%+v err=%v", manifest, err)
 			}
@@ -253,6 +319,10 @@ func (f fixedAdapter) Execute(context.Context, adapters.Request) (adapters.Resul
 
 func TestExecutorPersistsFindingsAndArtifacts(t *testing.T) {
 	dir := t.TempDir()
+	target := filepath.Join(dir, "target")
+	if err := os.Mkdir(target, 0o700); err != nil {
+		t.Fatal(err)
+	}
 	db, err := storage.Open(filepath.Join(dir, "caphe.db"))
 	if err != nil {
 		t.Fatal(err)
@@ -277,7 +347,7 @@ spec: {target: {type: repository}, tasks: [{id: scan, uses: scanner.fixed}]}
 		eventsMu.Lock()
 		defer eventsMu.Unlock()
 		events = append(events, event)
-	}).Run(t.Context(), p, dir)
+	}).Run(t.Context(), p, target)
 	if err != nil {
 		t.Fatal(err)
 	}

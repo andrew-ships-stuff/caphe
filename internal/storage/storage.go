@@ -151,6 +151,11 @@ func (s *Store) ReopenExecution(ctx context.Context, id string) error {
 	return err
 }
 
+func (s *Store) InvalidateExecutionCheckpoint(ctx context.Context, id string) error {
+	_, err := s.db.ExecContext(ctx, `UPDATE executions SET target_digest='' WHERE id=?`, id)
+	return err
+}
+
 func (s *Store) ListTaskCheckpoints(ctx context.Context, executionID string) (map[string]TaskCheckpoint, error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT task_id,status,attempts,COALESCE(artifact_digest,''),reuse_identity,duration_ms FROM task_runs WHERE execution_id=?`, executionID)
 	if err != nil {

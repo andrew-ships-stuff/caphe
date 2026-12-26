@@ -64,7 +64,11 @@ func scanCoverage(plan *compiler.Plan, tasks []capheruntime.TaskResult) Coverage
 		case capheruntime.StatusSucceeded:
 			c.Succeeded = append(c.Succeeded, selected.ID)
 		case capheruntime.StatusSkipped:
-			c.Unavailable = append(c.Unavailable, selected.ID)
+			if task.ErrorClass == "tool_unavailable" {
+				c.Unavailable = append(c.Unavailable, selected.ID)
+			} else {
+				c.Failed = append(c.Failed, selected.ID)
+			}
 		default:
 			c.Failed = append(c.Failed, selected.ID)
 		}

@@ -27,7 +27,7 @@ def render(args):
         raise ValueError("valid Lambda role and function name are required")
     if not args.subnet or not args.security_group or not all(SUBNET.fullmatch(value) for value in args.subnet) or not all(SECURITY_GROUP.fullmatch(value) for value in args.security_group):
         raise ValueError("valid subnet and security group IDs are required")
-    if args.timeout < 1 or args.timeout > 900 or args.memory < 128 or args.memory > 10240 or args.ephemeral_storage < 512 or args.ephemeral_storage > 10240:
+    if args.timeout != 900 or args.memory < 128 or args.memory > 10240 or args.ephemeral_storage < 512 or args.ephemeral_storage > 10240:
         raise ValueError("Lambda timeout, memory, and ephemeral storage are out of range")
     function = {
         "FunctionName": args.function_name,

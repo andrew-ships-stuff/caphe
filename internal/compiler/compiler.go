@@ -141,6 +141,9 @@ func Digest(p *Plan) (string, error) {
 }
 
 func ValidateLock(p *Plan, registry *adapters.Registry) error {
+	if p == nil || registry == nil {
+		return fmt.Errorf("lock and adapter registry are required")
+	}
 	if p.SchemaVersion != "caphe.dev/lock/v1alpha2" {
 		return fmt.Errorf("unsupported schemaVersion %q; recompile the workflow", p.SchemaVersion)
 	}
@@ -164,6 +167,17 @@ func ValidateLock(p *Plan, registry *adapters.Registry) error {
 		if a.Version() != t.AdapterVersion {
 			return fmt.Errorf("task %q adapter version mismatch: lock=%s runtime=%s", t.ID, t.AdapterVersion, a.Version())
 		}
+	}
+	w := &workflow.Workflow{APIVersion: workflow.APIVersion, Kind: "SecurityWorkflow", Metadata: p.Workflow, Spec: workflow.Spec{Target: p.Target, Policies: p.Policies}}
+	for _, t := range p.Tasks {
+		w.Spec.Tasks = append(w.Spec.Tasks, workflow.Task{ID: t.ID, Uses: t.Uses, Needs: t.Needs, OptionalNeeds: t.OptionalNeeds, Optional: t.Optional, With: t.With, Runtime: t.Runtime, Resources: t.Resources})
+	}
+	canonical, err := New(registry).Compile(w)
+	if err != nil {
+		return fmt.Errorf("lock violates compiler gates: %w", err)
+	}
+	if canonical.Digest != p.Digest {
+		return fmt.Errorf("lock is not a canonical compiler output; recompile the workflow")
 	}
 	return nil
 }
