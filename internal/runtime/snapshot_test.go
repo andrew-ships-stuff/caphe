@@ -1,11 +1,38 @@
 package runtime
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"runtime"
 	"testing"
 )
+
+func BenchmarkTargetSnapshot(b *testing.B) {
+	dir := b.TempDir()
+	block := make([]byte, 1<<20)
+	for i := range block {
+		block[i] = byte(i)
+	}
+	for i := 0; i < 32; i++ {
+		if err := os.WriteFile(filepath.Join(dir, fmt.Sprintf("file-%03d", i)), block, 0o600); err != nil {
+			b.Fatal(err)
+		}
+	}
+	for _, workers := range []int{1, 4, 8} {
+		b.Run(fmt.Sprintf("workers-%d", workers), func(b *testing.B) {
+			previous := runtime.GOMAXPROCS(workers)
+			defer runtime.GOMAXPROCS(previous)
+			b.SetBytes(32 << 20)
+			b.ResetTimer()
+			for i := 0; i < b.N; i++ {
+				if _, err := targetSnapshot(dir); err != nil {
+					b.Fatal(err)
+				}
+			}
+		})
+	}
+}
 
 func TestTargetSnapshotTracksContentAndSymlink(t *testing.T) {
 	dir := t.TempDir()
@@ -16,6 +43,12 @@ func TestTargetSnapshotTracksContentAndSymlink(t *testing.T) {
 	first, err := targetSnapshot(dir)
 	if err != nil {
 		t.Fatal(err)
+	}
+	previous := runtime.GOMAXPROCS(1)
+	serial, serialErr := targetSnapshot(dir)
+	runtime.GOMAXPROCS(previous)
+	if serialErr != nil || serial != first {
+		t.Fatalf("parallel snapshot differs from serial: %q %q %v", first, serial, serialErr)
 	}
 	second, err := targetSnapshot(dir)
 	if err != nil || second != first {
