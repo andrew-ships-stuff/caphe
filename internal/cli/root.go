@@ -62,7 +62,7 @@ func (a *app) root() *cobra.Command {
 	defaultDir, _ := os.UserConfigDir()
 	c.PersistentFlags().StringVar(&a.dataDir, "data-dir", filepath.Join(defaultDir, "caphe"), "state and artifact directory")
 	c.PersistentFlags().BoolVar(&a.jsonOutput, "json", false, "emit machine-readable JSON")
-	c.AddCommand(a.auditCmd(), a.setupCmd(), a.doctor(), a.uiCmd(), a.clusterCmd(), a.version())
+	c.AddCommand(a.auditCmd(), a.setupCmd(), a.doctor(), a.uiCmd(), a.clusterCmd(), a.temporalCmd(), a.version())
 	workflowCmd := &cobra.Command{Use: "workflow", Short: "Manage and run security workflows"}
 	workflowCmd.AddCommand(a.initCmd(), a.workflowsCmd(), a.compileCmd(), a.validateCmd(), a.runCmd(), a.scanCmd())
 	c.AddCommand(workflowCmd)

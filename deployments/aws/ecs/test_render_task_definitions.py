@@ -51,6 +51,33 @@ class TaskDefinitionsTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             module.render(args)
 
+    def test_sqs_mode_uses_separate_roles_and_queue_worker(self):
+        args = self.args()
+        args.sqs_queue_url = "https://sqs.us-west-2.amazonaws.com/123456789012/caphe-jobs"
+        args.control_task_role = "arn:aws:iam::123456789012:role/capheControl"
+        args.worker_task_role = "arn:aws:iam::123456789012:role/capheWorker"
+        definitions = module.render(args)
+        control = definitions["control.json"]
+        worker = definitions["worker.json"]
+        self.assertEqual(control["taskRoleArn"], args.control_task_role)
+        self.assertEqual(worker["taskRoleArn"], args.worker_task_role)
+        self.assertIn("--sqs-queue-url=" + args.sqs_queue_url, control["containerDefinitions"][0]["command"])
+        self.assertEqual(worker["containerDefinitions"][0]["command"][:3], ["cluster", "sqs", "worker"])
+        self.assertIn("--queue-url=" + args.sqs_queue_url, worker["containerDefinitions"][0]["command"])
+
+    def test_sqs_mode_rejects_plaintext_queue(self):
+        args = self.args()
+        args.sqs_queue_url = "http://localhost:4566/queue/caphe-jobs"
+        with self.assertRaisesRegex(ValueError, "HTTPS"):
+            module.render(args)
+
+    def test_lambda_mode_caps_admitted_job_timeout(self):
+        args = self.args()
+        args.sqs_queue_url = "https://sqs.us-west-2.amazonaws.com/123456789012/caphe-jobs"
+        args.lambda_worker = True
+        definitions = module.render(args)
+        self.assertIn("--max-timeout=14m", definitions["control.json"]["containerDefinitions"][0]["command"])
+
 
 if __name__ == "__main__":
     unittest.main()

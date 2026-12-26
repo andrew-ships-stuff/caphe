@@ -7,6 +7,8 @@ workbench through TLS. The workbench proxies `/api/` to the Caphe API, so users
 can submit jobs through one endpoint. Each job bundle reports scanner coverage;
 a completed job can still contain skipped or failed scanners.
 
+An opt-in SQS queue with ECS or Lambda workers is described in [sqs.md](sqs.md) and [aws-lambda.md](aws-lambda.md).
+
 The supplied ALB and ingress deployments terminate TLS at the edge and use HTTP on the private backend. Caphe also supports optional TLS 1.3 listeners via `--tls-cert` and `--tls-key` for a separately configured private hop; these flags are not enabled by the supplied AWS manifests. Measure edge and backend negotiation independently before making a post-quantum claim.
 
 The cluster image currently contains Poutine, Syft, Grype, and Gitleaks. It

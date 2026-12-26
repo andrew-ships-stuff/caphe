@@ -17,18 +17,19 @@ import (
 	"github.com/andrew-ships-stuff/caphe/internal/compiler"
 	"github.com/andrew-ships-stuff/caphe/internal/servertls"
 	"github.com/andrew-ships-stuff/caphe/internal/source"
+	"github.com/andrew-ships-stuff/caphe/internal/sqsworker"
 	"github.com/andrew-ships-stuff/caphe/internal/workflow"
 	"github.com/spf13/cobra"
 )
 
 func (a *app) clusterCmd() *cobra.Command {
 	command := &cobra.Command{Use: "cluster", Short: "Submit and execute bounded audits across Caphe workers"}
-	command.AddCommand(a.clusterAuditCmd(), a.clusterServeCmd(), a.clusterWorkerCmd(), a.clusterSubmitCmd(), a.clusterGetCmd(), a.clusterDownloadCmd(), a.clusterWorkflowsCmd())
+	command.AddCommand(a.clusterAuditCmd(), a.clusterServeCmd(), a.clusterWorkerCmd(), a.clusterSubmitCmd(), a.clusterGetCmd(), a.clusterDownloadCmd(), a.clusterWorkflowsCmd(), a.clusterSQSCmd())
 	return command
 }
 
 func (a *app) clusterServeCmd() *cobra.Command {
-	var listen, root, authFile, authEnv, maxMemory, tlsCert, tlsKey string
+	var listen, root, authFile, authEnv, maxMemory, tlsCert, tlsKey, sqsQueueURL, sqsRegion string
 	var workflowRefs, gitHosts []string
 	var insecure, allowWorkerNetwork, networkEnforced, tlsRequirePQ bool
 	var maxCPU, maxFiles int64
@@ -94,6 +95,17 @@ func (a *app) clusterServeCmd() *cobra.Command {
 		if err != nil {
 			return err
 		}
+		var publisher cluster.QueuePublisher
+		if sqsQueueURL != "" {
+			if err := sqsworker.ValidateQueueURL(sqsQueueURL); err != nil {
+				return err
+			}
+			client, err := sqsworker.NewAWSClient(cmd.Context(), sqsRegion)
+			if err != nil {
+				return err
+			}
+			publisher = sqsworker.Publisher{Client: client, QueueURL: sqsQueueURL, Store: store}
+		}
 		server, err := cluster.NewServer(cluster.ServerConfig{
 			ListenAddress: listen,
 			Store:         store,
@@ -112,6 +124,7 @@ func (a *app) clusterServeCmd() *cobra.Command {
 			NetworkEnforced: networkEnforced,
 			Log:             a.stderr,
 			TLS:             tlsConfig,
+			QueuePublisher:  publisher,
 		})
 		if err != nil {
 			return err
@@ -139,6 +152,8 @@ func (a *app) clusterServeCmd() *cobra.Command {
 	command.Flags().StringVar(&tlsCert, "tls-cert", "", "PEM server certificate for native TLS")
 	command.Flags().StringVar(&tlsKey, "tls-key", "", "PEM private key for native TLS")
 	command.Flags().BoolVar(&tlsRequirePQ, "tls-require-pq", false, "require a hybrid ML-KEM TLS key exchange (controlled clients only)")
+	command.Flags().StringVar(&sqsQueueURL, "sqs-queue-url", "", "opt-in SQS queue URL for durable job publication")
+	command.Flags().StringVar(&sqsRegion, "sqs-region", "", "AWS region for SQS (default credential chain when empty)")
 	return command
 }
 

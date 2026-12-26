@@ -5,6 +5,7 @@ import argparse
 import json
 import re
 from pathlib import Path
+from urllib.parse import urlparse
 
 
 IMAGE = re.compile(r"^[^\s]+@sha256:[0-9a-f]{64}$")
@@ -40,6 +41,14 @@ def render(args):
     for value in (args.cluster_image, args.ui_image):
         if not IMAGE.fullmatch(value):
             raise ValueError("container images must be pinned by sha256 digest")
+    queue_url = getattr(args, "sqs_queue_url", "")
+    lambda_worker = getattr(args, "lambda_worker", False)
+    if lambda_worker and not queue_url:
+        raise ValueError("Lambda worker mode requires an SQS queue URL")
+    if queue_url:
+        parsed = urlparse(queue_url)
+        if parsed.scheme != "https" or not parsed.netloc or parsed.username or parsed.password or parsed.query or parsed.fragment:
+            raise ValueError("SQS queue URL must use HTTPS without credentials or query")
     volume = {
         "name": "cluster-data",
         "efsVolumeConfiguration": {
@@ -64,6 +73,10 @@ def render(args):
         "mountPoints": [{"sourceVolume": "cluster-data", "containerPath": "/var/lib/caphe/cluster"}],
         "logConfiguration": logs(args.region, args.control_log_group, "api"),
     }
+    if queue_url:
+        api["command"].append("--sqs-queue-url=" + queue_url)
+    if lambda_worker:
+        api["command"].append("--max-timeout=14m")
     ui = {
         "name": "ui",
         "image": args.ui_image,
@@ -92,6 +105,11 @@ def render(args):
         "mountPoints": [{"sourceVolume": "cluster-data", "containerPath": "/var/lib/caphe/cluster"}],
         "logConfiguration": logs(args.region, args.worker_log_group, "worker"),
     }
+    if queue_url:
+        worker["command"] = [
+            "cluster", "sqs", "worker", "--queue-url=" + queue_url,
+            "--root=/var/lib/caphe/cluster", "--network-enforced",
+        ]
     db_update = {
         "name": "grype-db-update",
         "image": args.cluster_image,
@@ -106,9 +124,11 @@ def render(args):
         "mountPoints": [{"sourceVolume": "cluster-data", "containerPath": "/var/lib/caphe/cluster"}],
         "logConfiguration": logs(args.region, args.worker_log_group, "grype-db-update"),
     }
+    control_role = getattr(args, "control_task_role", None) or args.task_role
+    worker_role = getattr(args, "worker_task_role", None) or args.task_role
     return {
-        "control.json": task("caphe-control", 1024, 2048, args.region, args.execution_role, args.task_role, args.architecture, volume, [api, ui]),
-        "worker.json": task("caphe-worker", 2048, 4096, args.region, args.execution_role, args.task_role, args.architecture, volume, [worker]),
+        "control.json": task("caphe-control", 1024, 2048, args.region, args.execution_role, control_role, args.architecture, volume, [api, ui]),
+        "worker.json": task("caphe-worker", 2048, 4096, args.region, args.execution_role, worker_role, args.architecture, volume, [worker]),
         "grype-db-update.json": task("caphe-grype-db-update", 1024, 2048, args.region, args.execution_role, args.task_role, args.architecture, volume, [db_update]),
     }
 
@@ -120,6 +140,10 @@ def main():
     parser.add_argument("--region", required=True)
     parser.add_argument("--execution-role", required=True)
     parser.add_argument("--task-role", required=True)
+    parser.add_argument("--control-task-role", help="optional control task role with SQS SendMessage access")
+    parser.add_argument("--worker-task-role", help="optional worker task role with SQS receive/delete access")
+    parser.add_argument("--sqs-queue-url", default="", help="enable SQS-backed submission and worker mode")
+    parser.add_argument("--lambda-worker", action="store_true", help="cap submitted job timeout at 14m for Lambda workers")
     parser.add_argument("--auth-secret-arn", required=True)
     parser.add_argument("--efs-id", required=True)
     parser.add_argument("--access-point", required=True)

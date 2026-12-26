@@ -30,6 +30,11 @@ type ServerConfig struct {
 	NetworkEnforced bool
 	Log             io.Writer
 	TLS             *tls.Config
+	QueuePublisher  QueuePublisher
+}
+
+type QueuePublisher interface {
+	PublishJob(context.Context, Job) error
 }
 
 type Server struct {
@@ -136,6 +141,10 @@ func (s *Server) submit(w http.ResponseWriter, r *http.Request, tenant string) {
 		writeError(w, http.StatusBadRequest, "invalid Idempotency-Key")
 		return
 	}
+	if s.config.QueuePublisher != nil && key == "" {
+		writeError(w, http.StatusBadRequest, "Idempotency-Key is required for SQS submissions")
+		return
+	}
 	var sub Submission
 	var archivePath string
 	var cleanup func()
@@ -192,6 +201,9 @@ func (s *Server) submit(w http.ResponseWriter, r *http.Request, tenant string) {
 		if key != "" {
 			job, err := s.config.Store.LookupGitJob(tenant, key, sub)
 			if err == nil {
+				if !s.publishJob(w, r, job) {
+					return
+				}
 				writeJSON(w, http.StatusAccepted, job)
 				return
 			}
@@ -249,7 +261,21 @@ func (s *Server) submit(w http.ResponseWriter, r *http.Request, tenant string) {
 		writeError(w, http.StatusInternalServerError, "create job")
 		return
 	}
+	if !s.publishJob(w, r, job) {
+		return
+	}
 	writeJSON(w, http.StatusAccepted, job)
+}
+
+func (s *Server) publishJob(w http.ResponseWriter, r *http.Request, job Job) bool {
+	if s.config.QueuePublisher == nil || job.Phase == PhaseSucceeded || job.Phase == PhaseFailed {
+		return true
+	}
+	if err := s.config.QueuePublisher.PublishJob(r.Context(), job); err != nil {
+		writeError(w, http.StatusServiceUnavailable, "queue publication failed; retry with the same Idempotency-Key")
+		return false
+	}
+	return true
 }
 
 func (s *Server) readMultipart(w http.ResponseWriter, r *http.Request) (Submission, string, func(), error) {

@@ -191,45 +191,56 @@ func (s *Store) Claim(workerID string) (Lease, Job, error) {
 		if !validJobID(id) {
 			continue
 		}
-		token, err := newID("")
-		if err != nil {
-			return Lease{}, Job{}, err
-		}
-		from := filepath.Join(s.root, "queue", id)
-		to := filepath.Join(s.root, "running", id)
-		if err := os.Rename(from, to); err != nil {
-			if errors.Is(err, os.ErrNotExist) {
-				continue
-			}
-			return Lease{}, Job{}, err
-		}
-		if err := os.WriteFile(to, []byte(token), 0o600); err != nil {
-			_ = os.Rename(to, from)
-			return Lease{}, Job{}, err
-		}
-		job, err := s.LoadJob(id)
-		if err != nil {
-			_ = os.Remove(to)
-			return Lease{}, Job{}, err
-		}
-		if job.Phase == PhaseSucceeded || job.Phase == PhaseFailed {
-			_ = os.Remove(to)
+		lease, job, err := s.ClaimID(workerID, id)
+		if errors.Is(err, ErrNotFound) {
 			continue
 		}
-		now := time.Now().UTC()
-		job.Phase = PhaseRunning
-		job.StartedAt = &now
-		job.FinishedAt = nil
-		job.WorkerID = workerID
-		job.Attempts++
-		job.Error = ""
-		if err := s.SaveJob(job); err != nil {
-			_ = os.Rename(to, from)
-			return Lease{}, Job{}, err
-		}
-		return Lease{JobID: id, Token: token, path: to}, job, nil
+		return lease, job, err
 	}
 	return Lease{}, Job{}, ErrNotFound
+}
+
+func (s *Store) ClaimID(workerID, id string) (Lease, Job, error) {
+	if !validJobID(id) || workerID == "" || len(workerID) > 128 {
+		return Lease{}, Job{}, fmt.Errorf("invalid job or worker identity")
+	}
+	token, err := newID("")
+	if err != nil {
+		return Lease{}, Job{}, err
+	}
+	from := filepath.Join(s.root, "queue", id)
+	to := filepath.Join(s.root, "running", id)
+	if err := os.Rename(from, to); err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return Lease{}, Job{}, ErrNotFound
+		}
+		return Lease{}, Job{}, err
+	}
+	if err := os.WriteFile(to, []byte(token), 0o600); err != nil {
+		_ = os.Rename(to, from)
+		return Lease{}, Job{}, err
+	}
+	job, err := s.LoadJob(id)
+	if err != nil {
+		_ = os.Remove(to)
+		return Lease{}, Job{}, err
+	}
+	if job.Phase == PhaseSucceeded || job.Phase == PhaseFailed {
+		_ = os.Remove(to)
+		return Lease{}, Job{}, ErrNotFound
+	}
+	now := time.Now().UTC()
+	job.Phase = PhaseRunning
+	job.StartedAt = &now
+	job.FinishedAt = nil
+	job.WorkerID = workerID
+	job.Attempts++
+	job.Error = ""
+	if err := s.SaveJob(job); err != nil {
+		_ = os.Rename(to, from)
+		return Lease{}, Job{}, err
+	}
+	return Lease{JobID: id, Token: token, path: to}, job, nil
 }
 
 func (s *Store) Heartbeat(lease Lease) error {

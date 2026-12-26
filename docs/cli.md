@@ -188,6 +188,8 @@ Serves the embedded security engineering workbench and same-origin-proxies `/api
 | `--api` | `http://127.0.0.1:8787` | cluster API origin (fixed server-side proxy target) |
 | `--tls-cert`, `--tls-key` | unset | PEM server identity for optional native TLS 1.3; configure together |
 | `--tls-require-pq` | `false` | accept only hybrid X25519MLKEM768 key exchange; controlled clients only |
+| `--sqs-queue-url` | unset | publish durable job references to this SQS queue; requires keyed submissions |
+| `--sqs-region` | SDK region chain | AWS region for SQS |
 
 See [deployments.md](deployments.md) for the workbench feature set, proxy security model, and deployment recipes.
 
@@ -247,6 +249,10 @@ Runs worker slots against the shared queue.
 
 Per-call token limits are fixed in code (4096 input, 512 output) and workers always run offline. [cluster.md](cluster.md) covers the security model and [deployments.md](deployments.md) the local stacks.
 
+### `caphe cluster sqs worker` / `caphe cluster sqs enqueue`
+
+`worker` consumes durable job references from SQS against the shared cluster store. It runs scanner-only jobs, requires `--queue-url` and `--network-enforced`, and bounds independent standard-queue jobs with `--concurrency` (default 4, maximum 32); FIFO queues require 1. `--task-concurrency` defaults to 2. `--visibility-timeout` defaults to 2h and is renewed during processing; `--max-job-timeout` defaults to 1h and must match the paired server's admission limit. `enqueue --job-id JOB --queue-url URL` republishes one stored job reference. Both accept `--root` and `--region`. See [sqs.md](sqs.md) and [aws-lambda.md](aws-lambda.md).
+
 ### `caphe cluster submit`
 
 Submits exactly one source: `--git URL --ref COMMIT_SHA` (40/64-char immutable SHA) or `--archive FILE`.
@@ -263,6 +269,10 @@ Submits exactly one source: `--git URL --ref COMMIT_SHA` (40/64-char immutable S
 ### `caphe cluster get JOB` / `caphe cluster download JOB` / `caphe cluster workflows`
 
 `get` prints tenant-scoped job status; `download JOB [-o caphe-audit.json]` downloads the bundle and verifies its digest before keeping the file; `workflows` lists registered workflow digests.
+
+### `caphe temporal worker`
+
+Runs a long-lived Temporal worker for one fixed local `--target` and trusted `--workflow` (default `caphe:default`). It registers `caphe.audit.v1` on `--task-queue` (default `caphe-audit`) and writes verified JSON bundles under `--output-dir`. `--concurrency` defaults to 2 audit activities; `--task-concurrency` defaults to 1 scanner task per audit. `--timeout` defaults to 1h. The default `--address` is loopback `127.0.0.1:7233`; remote addresses require `--tls`, with optional `--tls-ca-file`, `--tls-cert`, `--tls-key`, and `--tls-server-name`. See [temporal.md](temporal.md).
 
 ## GitHub pull-request reviews
 
