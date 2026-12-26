@@ -1,0 +1,11 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "caphe-api-edge",
+  "main": "./edge.mjs",
+  "compatibility_date": "2026-12-25",
+  "compatibility_flags": ["global_fetch_strictly_public"],
+  "workers_dev": false,
+  "secrets": {
+    "required": ["UPSTREAM_ORIGIN", "ACCESS_CLIENT_ID", "ACCESS_CLIENT_SECRET"]
+  }
+}

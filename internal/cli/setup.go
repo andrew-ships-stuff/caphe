@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"sort"
@@ -38,6 +39,7 @@ var setupScanners = []setupScanner{
 	{Name: "Grype dependencies (includes Syft)", ID: "grype", Uses: "scanner.grype"},
 	{Name: "Gitleaks secrets", ID: "gitleaks", Uses: "scanner.gitleaks"},
 	{Name: "Poutine GitHub Actions", ID: "poutine", Uses: "scanner.poutine"},
+	{Name: "Zizmor GitHub Actions", ID: "zizmor", Uses: "scanner.zizmor"},
 }
 
 func (a *app) setupCmd() *cobra.Command {
@@ -116,8 +118,10 @@ func (a *app) setupCmd() *cobra.Command {
 				return err
 			}
 			if slices.Contains(ids, "grype") {
-				if err := ensureGrypeDatabase(cmd.Context()); err != nil {
-					return err
+				if _, lookupErr := exec.LookPath("grype"); lookupErr == nil || managedScannerTool("scanner.grype") != "" {
+					if err := ensureGrypeDatabase(cmd.Context()); err != nil {
+						return err
+					}
 				}
 			}
 			if aiEnabled {
@@ -164,7 +168,7 @@ func (a *app) missingSetupManagedTools(cmd *cobra.Command, ids []string, aiEnabl
 	for _, tool := range a.detectTools(cmd.Context()) {
 		id := strings.TrimPrefix(tool.ID, "scanner.")
 		if selected[id] && !tool.Available {
-			if managed := managedScannerTools[tool.ID]; managed != "" {
+			if managed := managedScannerTool(tool.ID); managed != "" {
 				missing = append(missing, managed)
 			}
 		}
@@ -240,6 +244,10 @@ func selectedWorkflow(ids []string) *workflow.Workflow {
 		tasks = append(tasks, workflow.Task{ID: "git-workflows", Uses: "scanner.poutine", Optional: true})
 		normalizeNeeds = append(normalizeNeeds, "git-workflows")
 	}
+	if selected["zizmor"] {
+		tasks = append(tasks, workflow.Task{ID: "github-actions", Uses: "scanner.zizmor", Optional: true})
+		normalizeNeeds = append(normalizeNeeds, "github-actions")
+	}
 	tasks = append(tasks, workflow.Task{ID: "normalize", Uses: "core.normalize", Needs: normalizeNeeds, OptionalNeeds: normalizeNeeds}, workflow.Task{ID: "correlate", Uses: "core.correlate", Needs: []string{"normalize"}})
 	return &workflow.Workflow{APIVersion: workflow.APIVersion, Kind: "SecurityWorkflow", Metadata: workflow.Metadata{Name: "selected-local-audit", Version: "1.0.0"}, Spec: workflow.Spec{Target: workflow.Target{Type: "repository"}, Policies: workflow.Policy{Network: "restricted"}, Defaults: workflow.RuntimePolicy{TimeoutSeconds: 300}, Tasks: tasks}}
 }
@@ -288,7 +296,7 @@ func (a *app) printSetupResult(cmd *cobra.Command, ids []string, settings userSe
 	for _, tool := range a.detectTools(cmd.Context()) {
 		id := strings.TrimPrefix(tool.ID, "scanner.")
 		if selected[id] && !tool.Available {
-			if managed := managedScannerTools[tool.ID]; managed != "" {
+			if managed := managedScannerTool(tool.ID); managed != "" {
 				missing = append(missing, managed)
 			} else {
 				missingExternal = append(missingExternal, id)

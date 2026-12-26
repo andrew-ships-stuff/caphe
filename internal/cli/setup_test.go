@@ -31,7 +31,18 @@ func TestParseSetupSelectionIncludesSyftForGrype(t *testing.T) {
 }
 
 func TestSelectedWorkflowCompiles(t *testing.T) {
-	definition := selectedWorkflow([]string{"opengrep", "syft", "grype", "gitleaks", "poutine"})
+	definition := selectedWorkflow([]string{"opengrep", "syft", "grype", "gitleaks", "poutine", "zizmor"})
+	if _, err := compiler.New(adapters.DefaultRegistry()).Compile(definition); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestZizmorSetupSelection(t *testing.T) {
+	ids, err := parseSetupSelection("zizmor")
+	if err != nil || len(ids) != 1 || ids[0] != "zizmor" {
+		t.Fatalf("zizmor selection = %v, %v", ids, err)
+	}
+	definition := selectedWorkflow(ids)
 	if _, err := compiler.New(adapters.DefaultRegistry()).Compile(definition); err != nil {
 		t.Fatal(err)
 	}

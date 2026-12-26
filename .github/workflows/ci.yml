@@ -16,7 +16,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        os: [ubuntu-latest, macos-15, windows-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4
@@ -32,3 +32,27 @@ jobs:
         run: go vet ./...
       - name: Build
         run: go build ./cmd/caphe
+      - name: Install and run pinned Zizmor (macOS/Linux)
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          bash scripts/install-tools.sh --tools zizmor --bin-dir "$RUNNER_TEMP/caphe-tools"
+          CAPHE_TEST_ZIZMOR_BIN="$RUNNER_TEMP/caphe-tools/zizmor" go test ./internal/adapters -run '^TestRealZizmorOfflineFixture$' -count=1
+      - name: Install and run pinned Zizmor (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $binDir = Join-Path $env:RUNNER_TEMP 'caphe-tools'
+          & ./scripts/install-tools.ps1 -Tools zizmor -BinDir $binDir
+          $env:CAPHE_TEST_ZIZMOR_BIN = Join-Path $binDir 'zizmor.exe'
+          go test ./internal/adapters -run '^TestRealZizmorOfflineFixture$' -count=1
+          $env:CAPHE_TOOL_BIN = Join-Path $env:RUNNER_TEMP 'caphe-cli-tools'
+          $dataDir = Join-Path $env:RUNNER_TEMP 'caphe-setup'
+          & ./caphe.exe --data-dir $dataDir setup --tools zizmor --install --non-interactive --ai=false --json
+      - name: Check Cloudflare Worker
+        if: runner.os == 'Linux'
+        working-directory: deployments/cloudflare
+        run: |
+          npm ci
+          npm test
+          npm exec -- wrangler deploy --dry-run --outdir dist

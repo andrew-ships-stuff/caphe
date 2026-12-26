@@ -96,6 +96,46 @@ func validateScannerDocument(tool string, doc any) error {
 				}
 			}
 		}
+	case "scanner.zizmor":
+		if object["version"] != "2.1.0" {
+			return fmt.Errorf("zizmor requires SARIF 2.1.0")
+		}
+		if err := array(object["runs"], "runs"); err != nil {
+			return err
+		}
+		runs := object["runs"].([]any)
+		if len(runs) == 0 {
+			return fmt.Errorf("zizmor SARIF has no runs")
+		}
+		for _, value := range runs {
+			run := value.(map[string]any)
+			tool, _ := run["tool"].(map[string]any)
+			driver, _ := tool["driver"].(map[string]any)
+			if driver["name"] != "zizmor" {
+				return fmt.Errorf("zizmor SARIF has unexpected tool")
+			}
+			if err := array(run["results"], "SARIF results"); err != nil {
+				return err
+			}
+			for _, result := range run["results"].([]any) {
+				row := result.(map[string]any)
+				if id, ok := row["ruleId"].(string); !ok || id == "" {
+					return fmt.Errorf("zizmor result missing rule id")
+				}
+			}
+			if err := array(run["invocations"], "zizmor invocations"); err != nil {
+				return err
+			}
+			invocations := run["invocations"].([]any)
+			if len(invocations) == 0 {
+				return fmt.Errorf("zizmor SARIF has no invocations")
+			}
+			for _, item := range invocations {
+				if item.(map[string]any)["executionSuccessful"] != true {
+					return fmt.Errorf("zizmor reported incomplete execution")
+				}
+			}
+		}
 	case "scanner.opa":
 		return array(object["result"], "result")
 	case "scanner.checkov":

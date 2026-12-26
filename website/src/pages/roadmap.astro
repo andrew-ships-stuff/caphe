@@ -2,13 +2,13 @@
 import BaseLayout from '../layouts/BaseLayout.astro';
 import { Check, LoaderCircle, CalendarClock } from '@lucide/astro';
 const phases = [
-  { n: '01', title: 'Deterministic CLI and scanner orchestration', status: 'available', detail: 'Go CLI, local SQLite/artifacts, fixed DAG execution, nine typed scanner adapters, and JSON/SARIF/HTML reports.' },
+  { n: '01', title: 'Deterministic CLI and scanner orchestration', status: 'available', detail: 'Go CLI, local SQLite/artifacts, fixed DAG execution, ten typed scanner adapters including optional offline Zizmor, and JSON/SARIF/HTML reports.' },
   { n: '02', title: 'Workflow compilation', status: 'available', detail: 'Typed v1alpha1 YAML, security/syntax gates, canonical lock ordering, selected typed task-output references, bounded retries and timeouts, and SHA-256 validation. Local resume verifies target snapshots and reusable results.' },
   { n: '03', title: 'Unified evidence graph', status: 'in-progress', detail: 'Evidence types, statuses, provenance, scanner observations, and exact source references exist. Package/image/workload/RBAC correlation is next.' },
   { n: '04', title: 'CPU-native semantic inference', status: 'in-progress', detail: 'Hardware inspection, digest-verified model download, ephemeral loopback llama.cpp lifecycle, strict schemas, caching, and hypothesis storage exist. Richer model lifecycle commands and accuracy validation remain.' },
   { n: '05', title: 'Invariant discovery and verification', status: 'planned', detail: 'Expand independent strategies, verification state transitions, positive/negative authorization fixtures, and richer accuracy evaluation.' },
   { n: '06', title: 'Compiled reusable security knowledge', status: 'planned', detail: 'Turn reviewed, verified relationships into reusable checks only after validation and approval controls exist.' },
-  { n: '07', title: 'Distributed worker modes', status: 'in-progress', detail: 'Authenticated whole-audit submission, tenant-scoped idempotency, renewable leases, offline workers, Docker Compose, Helm, ECS, SQS, Lambda, and fixed-target Temporal workers exist. Live cloud validation, CRDs, OIDC, object storage, and task-level fan-out remain.' }
+  { n: '07', title: 'Distributed worker modes', status: 'in-progress', detail: 'Authenticated whole-audit submission, tenant-scoped idempotency, renewable leases, offline workers, Docker Compose, Helm, ECS, SQS, Lambda, and fixed-target Temporal workers exist. A Cloudflare Worker can proxy the API to a separately hosted cluster. Live cloud validation, durable Cloudflare Container storage, CRDs, OIDC, object storage, and task-level fan-out remain.' }
 ];
 ---
 <BaseLayout title="Roadmap — Caphe" description="The source-derived Caphe roadmap, clearly separating available foundations, active work, and planned architecture.">

@@ -23,6 +23,9 @@ try {
   Expand-Archive "$tempDir\$archive" -DestinationPath $tempDir
   New-Item -ItemType Directory -Force -Path $InstallDir | Out-Null
   Copy-Item "$tempDir\caphe.exe" "$InstallDir\caphe.exe" -Force
+  $libexec = Join-Path (Split-Path -Parent $InstallDir) "libexec\caphe"
+  New-Item -ItemType Directory -Force -Path $libexec | Out-Null
+  Copy-Item "$tempDir\install-tools.ps1" (Join-Path $libexec "install-tools.ps1") -Force
   & "$InstallDir\caphe.exe" version
   Write-Host "Installed Caphe to $InstallDir\caphe.exe"
   Write-Host "CPU inference is not installed automatically."

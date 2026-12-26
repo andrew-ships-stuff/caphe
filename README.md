@@ -10,9 +10,9 @@
 [![Go](https://img.shields.io/github/go-mod/go-version/andrew-ships-stuff/caphe?logo=go)](https://github.com/andrew-ships-stuff/caphe/blob/main/go.mod)
 [![License: MIT](https://img.shields.io/github/license/andrew-ships-stuff/caphe)](https://github.com/andrew-ships-stuff/caphe/blob/main/LICENSE)
 
-Caphe scans a repository with open source security tools and gives you one report of the findings, evidence, and scanner coverage. Run it on a directory, a ZIP archive, or an HTTPS Git URL. You can also deploy its authenticated API and workers to accept scans from other users and systems. Reports are available as JSON, SARIF, Markdown, and HTML.
+Caphe is an open source security scanner for repositories. Give it a folder, ZIP archive, or HTTPS Git URL. It runs the scanners you have installed and gives you one report showing potential issues, the evidence behind them, and which checks ran. Teams can also host its authenticated API and workers. Reports are available as JSON, SARIF, Markdown, and HTML.
 
-Under the hood, Caphe compiles a fixed scanner workflow, preserves raw scanner output, and correlates observations into a digest-verified bundle. Those controls make the result traceable without making you author a workflow to run your first scan.
+Under the hood, Caphe compiles a fixed scanner workflow, retains scanner evidence, and correlates observations into a digest-verified bundle. Sensitive source excerpts are removed from some scanner artifacts before storage. Those controls make the result traceable without making you author a workflow to run your first scan.
 
 Security scanners—not an LLM—produce Caphe's potential vulnerability findings. Caphe groups their evidence, surfaces available package fix versions, and generates copyable fix prompts. Optional CPU inference can review scanner results using a small, digest-verified model served by `llama.cpp` on loopback. Model-written explanations, priorities, and deduplication suggestions remain clearly labeled, unverified `hypothesis` output and never control execution or policy.
 
@@ -30,8 +30,8 @@ flowchart TD
 
     L --> R["Runtime DAG executor<br/>retries · budgets · cancellation"]
     R --> A["Typed adapters<br/>argument arrays · no shell"]
-    A --> S["Installed scanners<br/>Opengrep · Syft · Grype · Gitleaks · Poutine<br/>OPA · OSV-Scanner · Checkov · Kubescape"]
-    S -->|"raw output preserved"| E["SQLite evidence store<br/>+ content-addressed artifacts"]
+    A --> S["Installed scanners<br/>Opengrep · Syft · Grype · Gitleaks · Poutine<br/>Zizmor · OPA · OSV-Scanner · Checkov · Kubescape"]
+    S -->|"bounded scanner evidence"| E["SQLite evidence store<br/>+ content-addressed artifacts"]
     E --> N["Normalize & correlate findings"]
 
     N --> M{{"Optional CPU LLM · llama.cpp<br/>loopback only · digest-verified model · budgets"}}
@@ -50,6 +50,8 @@ Missing optional scanners become explicit `skipped` tasks, never fabricated find
 
 ## Quick start
 
+On macOS with Homebrew:
+
 ```bash
 brew install andrew-ships-stuff/tap/caphe
 caphe setup
@@ -57,6 +59,10 @@ caphe audit .
 # Or scan a remote repository at its current HEAD:
 caphe audit https://github.com/example/project.git
 ```
+
+For Linux and Windows, download the matching ordinary release archive from [GitHub Releases](https://github.com/andrew-ships-stuff/caphe/releases), extract it, and run `caphe setup --install` followed by `caphe audit PATH`. Setup uses the packaged, checksum-pinned installer: Bash on macOS/Linux and PowerShell on Windows. To scan without downloading the optional CPU model, use `caphe setup --tools opengrep,syft,grype,gitleaks --ai=false --install --non-interactive`, then `caphe audit . --ai=false`. See the [platform support matrix](docs/platform-support.md) for scanner asset gaps and standalone availability.
+
+The report distinguishes findings from missing or failed checks. A missing optional scanner is marked `skipped`, and the audit is `incomplete`; it is never silently treated as a clean scan. Scanner findings are observations to investigate, not proof that an exploit works. [Getting started](docs/getting-started.md) explains the first audit and its outputs.
 
 Use `caphe audit URL --ref COMMIT_SHA` to pin a remote scan to a specific full commit ID. Without `--ref`, Caphe resolves the remote HEAD once, fetches that exact commit, and records it in the bundle target. Git URL scans require Git and network access. Release archives contain the Caphe binary and native CPU inference runtime; scanner executables are installed separately by `caphe setup` or your package manager.
 
@@ -72,14 +78,14 @@ Audit bundles include scanner coverage, deterministic remediation groups, and AI
 
 For a source checkout, `make build` produces the lightweight development binary; `make build-release` embeds the verified native runtime for the current platform. `make install` uses that bundled build. Published releases embed a platform-specific runtime for macOS, Linux, and Windows on amd64 and arm64.
 
-`make build-standalone` produces `bin/caphe-standalone` for the host macOS or Linux architecture. This separate, roughly 1.4 GB binary embeds checksum-verified Opengrep, Syft, Grype, Gitleaks, Poutine, the native CPU runtime, the verified Qwen model, one Caphe-owned Opengrep rule, and a dated Grype vulnerability database. The build downloads and verifies the pinned executables and model, then records the selected database URL, build date, and SHA-256 in its asset manifest. At runtime it extracts tools and data to a private cache; it does not install them system-wide. Its default `caphe:standalone` workflow uses the local rule and records `network: disabled`; Caphe does not OS-enforce scanner network isolation. The rule detects one Go command-injection pattern, so this initial rule set has narrow SAST coverage. A Grype database older than five days becomes invalid and the dependency task may be skipped; `caphe-standalone tools db-update` explicitly downloads a fresh database. Published standalone archives are separate from the ordinary release and include third-party license texts and an asset manifest.
+`make build-standalone` produces `bin/caphe-standalone` for the host macOS or Linux architecture. This separate, roughly 1.4 GB binary embeds checksum-verified Opengrep, Syft, Grype, Gitleaks, Poutine, the native CPU runtime, the verified Qwen model, four original Go/Python/JavaScript Opengrep rules, and a dated Grype vulnerability database. The build downloads and verifies the pinned executables and model, then records the selected database URL, build date, and SHA-256 in its asset manifest. At runtime it extracts tools and data to a private cache; it does not install them system-wide. Its default `caphe:standalone` workflow uses local rules and records `network: disabled`; Caphe does not OS-enforce scanner network isolation. This initial rule set has narrow SAST coverage. A Grype database older than five days becomes invalid and the dependency task may be skipped; `caphe-standalone tools db-update` explicitly downloads a fresh database. Published standalone archives are separate from the ordinary release and include third-party license texts and an asset manifest.
 
 ## Current working scope
 
 - Go CLI: `version`, `doctor`, `init`, hardware inspection, tool discovery, workflow validation/compilation/lock validation, scan/run/audit, cluster service and workers, findings, graph queries, reports, and optional AI analysis.
-- Real installed-tool adapters for Opengrep, Syft, Grype, Gitleaks, Poutine, OPA, OSV-Scanner, Checkov, and Kubescape. No production mock fallback exists.
+- Real installed-tool adapters for Opengrep, Syft, Grype, Gitleaks, Poutine, Zizmor, OPA, OSV-Scanner, Checkov, and Kubescape. No production mock fallback exists. Zizmor is optional and runs GitHub Actions checks offline.
 - Canonical workflow locks with adapter pinning, bounded timeout/retry policy, security/syntax gate records, and SHA-256 digests.
-- Dependency-aware concurrent executor with partial failure, cancellation, raw artifact retention, and execution manifests.
+- Dependency-aware concurrent executor with partial failure, cancellation, bounded scanner artifact retention, and execution manifests.
 - SQLite findings/evidence store and content-addressed artifact files.
 - Native JSON, SARIF 2.1.0, and self-contained HTML reporting: dark dashboard with per-tool cards (tasks merged into their scanner identity), global and per-column filters, paginated findings in a sortable-free clean table (25/50/100/ALL), CSV export, a deterministic deduplicated remediation plan (package@version → fix versions, repeated rule+location occurrences collapsed, tallied advisories with NVD/GitHub/OSV/Opengrep-registry links), per-line copyable agent fix prompts, a copy-all button that falls back to grep-against-the-file instructions when the prompt set is too large to paste, and optional local-LLM dedup **hypothesis** suggestions (never auto-merged; deterministic grouping is authoritative).
 - CPU/memory/disk inspection and conservative, explicitly unvalidated model recommendations.
@@ -106,7 +112,7 @@ Scanners are optional per workflow. Install the tools required by the selected w
 caphe tools doctor
 ```
 
-Caphe never silently substitutes generated findings when a scanner is missing. On macOS, Linux, and Windows, install scanner releases from their respective upstream projects: Opengrep, Anchore Syft, Anchore Grype, Gitleaks, Poutine, OPA, OSV-Scanner, Checkov, and Kubescape. Pin versions in CI and preserve the execution manifest that records detected versions.
+Caphe never silently substitutes generated findings when a scanner is missing. Install only scanners supported by your platform and selected workflow; see [platform support](docs/platform-support.md). Pin versions in CI and preserve the execution manifest that records detected versions.
 
 For an easily removable local toolchain, `make install` builds and installs Caphe and calls `install-tools` to install the checksum-pinned managed tools. The standalone tool targets also work; use `TOOLS=` to install only a subset:
 
@@ -117,9 +123,9 @@ make tools-install TOOLS=syft,grype,gitleaks
 caphe tools doctor
 ```
 
-The default managed set is Opengrep, Poutine, Syft, Grype, Gitleaks, `llama.cpp`, and the repository companion actionlint. The default cache is `${XDG_CACHE_HOME:-$HOME/.cache}/caphe`; set `CAPHE_CACHE` or pass `scripts/install-tools.sh --bin-dir PATH` to choose another location. Add its `bin` directory to `PATH` to invoke Caphe. Removing that dedicated directory removes the managed binaries. Caphe does not install system packages or request elevated privileges. Use `make build` to build only Caphe without downloading tools. Opengrep's default `p/security-audit` ruleset still requires network access; the offline cluster image does not bundle those rules.
+The source checkout's default managed set is Opengrep, Poutine, Syft, Grype, Gitleaks, `llama.cpp`, and the repository companion actionlint. Select other pinned tools with `TOOLS=zizmor,opa,osv-scanner,kubescape` on macOS/Linux. On Windows, use `caphe setup --install` or `scripts/install-tools.ps1 -Tools zizmor,opa`; the script only installs tools with reviewed native Windows assets. The default cache is `${XDG_CACHE_HOME:-$HOME/.cache}/caphe`; set `CAPHE_TOOL_BIN` or pass `scripts/install-tools.sh --bin-dir PATH` to choose another location. Add its `bin` directory to `PATH` to invoke managed tools directly; Caphe discovers it automatically. Removing that dedicated directory removes the managed binaries. Caphe does not install system packages or request elevated privileges. Use `make build` to build only Caphe without downloading tools. Opengrep's default `p/security-audit` ruleset still requires network access; the offline cluster image does not bundle those rules.
 
-For a one-file executable with the five default scanners and offline first-run data on macOS or Linux, use `make build-standalone`. The generated file is `bin/caphe-standalone`; the normal `make build` output remains small. Standalone archives contain their own license notices. The optional OPA, OSV-Scanner, Checkov, and Kubescape adapters still use installed tools when selected in a custom workflow.
+For a one-file executable with the five default scanners and offline first-run data on macOS or Linux, use `make build-standalone`. The generated file is `bin/caphe-standalone`; the normal `make build` output remains small. Standalone archives contain their own license notices. The optional Zizmor, OPA, OSV-Scanner, Checkov, and Kubescape adapters still use installed tools when selected in a custom workflow.
 
 For the regular managed toolchain, `caphe setup --install` verifies Grype's vulnerability database when Grype is selected and downloads an update if it is missing or stale. `caphe doctor` reports database readiness separately from binary availability; `caphe doctor --fix` refreshes an installed Grype database. These repairs require network access. If corruption persists, `grype db delete` followed by `grype db update` rebuilds the local database. A repeated hydration or migration failure may require an upstream Grype fix and a separately reviewed version/checksum pin update. Do not disable database age validation to make the scan pass. Cluster workers remain offline and need a separately provisioned database.
 
@@ -129,7 +135,7 @@ Homebrew users can install commonly used tools independently:
 brew install poutine syft grype gitleaks opa osv-scanner checkov kubescape actionlint
 ```
 
-`scripts/install-tools.sh` only manages tools with reviewed version and checksum pins. Install OPA, OSV-Scanner, Checkov, and Kubescape independently until equivalent pins are added; Caphe will discover them from `PATH`. actionlint remains a repository/CI companion rather than a workflow adapter.
+`scripts/install-tools.sh` and `scripts/install-tools.ps1` only manage tools with reviewed version and checksum pins. Checkov still needs a separate Python installation; Caphe discovers it from `PATH`. actionlint remains a repository/CI companion rather than a workflow adapter.
 
 ## Homebrew installation
 
@@ -180,6 +186,8 @@ See [docs/cluster.md](docs/cluster.md) for authentication, storage, network isol
 The control-plane API listens on port 8787 (`/healthz`); the browser workbench is a separate `caphe ui` server on port 3000. Run a worker with `caphe cluster worker`. A standalone worker can materialize its embedded default model on first run, but host-only processes do not provide the network isolation required to execute cluster jobs; use the supplied Compose or Kubernetes deployment for that boundary.
 
 For AWS, see [docs/aws.md](docs/aws.md) for a single EC2 host with Compose, EKS with EFS, and ECS Fargate with EFS. These paths include deployment templates and the required storage, network, image, and credential setup.
+
+For Cloudflare, [the Worker edge proxy](docs/cloudflare.md) can expose a separately hosted Caphe cluster API through Cloudflare Access. The Worker does not execute scanners. The current shared-filesystem queue is not a durable Cloudflare Container deployment; see the guide for that boundary.
 
 Optional queue modes include `caphe cluster sqs worker` for ECS and an SQS-triggered Lambda entry point; see [docs/sqs.md](docs/sqs.md) and [docs/aws-lambda.md](docs/aws-lambda.md). `caphe temporal worker` runs fixed-target audits from a Temporal task queue and stores verified bundles locally; see [docs/temporal.md](docs/temporal.md). These modes use bounded concurrency and require their respective external queue or service.
 

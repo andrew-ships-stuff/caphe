@@ -36,7 +36,7 @@ func (s *Scanner) Detect(ctx context.Context) ToolInfo {
 		return ToolInfo{ID: s.id, Error: err.Error()}
 	}
 	args := []string{"version"}
-	if s.binary == "opengrep" || s.binary == "osv-scanner" || s.binary == "checkov" {
+	if s.binary == "opengrep" || s.binary == "osv-scanner" || s.binary == "checkov" || s.binary == "zizmor" {
 		args = []string{"--version"}
 	}
 	out, _, _, err := RunCommand(ctx, ".", p, args, 1<<20)
@@ -167,6 +167,12 @@ func (s *Scanner) Execute(ctx context.Context, req Request) (Result, error) {
 			}
 		}
 	}
+	if s.id == "scanner.zizmor" {
+		out, err = redactZizmorOutput(out)
+		if err != nil {
+			return Result{Command: append([]string{p}, args...), ExitCode: code, Duration: time.Since(start)}, err
+		}
+	}
 	parsed, err := ParseScannerOutput(s.id, out)
 	if err != nil {
 		return Result{Raw: out, Command: append([]string{p}, args...), ExitCode: code, Duration: time.Since(start)}, err
@@ -249,6 +255,8 @@ func (s *Scanner) args(target string, cfg map[string]any, inputs map[string]stri
 			args = append(args, "--use-artifacts-from", artifacts)
 		}
 		return args, nil
+	case "scanner.zizmor":
+		return []string{"--offline", "--format", "sarif", "--no-exit-codes", "--no-progress", "--strict-collection", "--no-config", "."}, nil
 	case "scanner.opa":
 		policy, err := requiredSafeString(cfg, "policy", true)
 		if err != nil {
@@ -324,7 +332,7 @@ func ParseScannerOutput(tool string, raw []byte) (findings.Result, error) {
 		} else if rows, ok := m["artifacts"].([]any); ok {
 			result.Metadata["packageCount"] = len(rows)
 		}
-	case "scanner.poutine", "scanner.kubescape":
+	case "scanner.poutine", "scanner.kubescape", "scanner.zizmor":
 		parseSARIF(tool, doc, &result)
 	case "scanner.osv":
 		parseOSV(doc, &result)
@@ -348,6 +356,13 @@ func parseSARIF(tool string, doc any, result *findings.Result) {
 			r, _ := resultValue.(map[string]any)
 			ruleID, _ := r["ruleId"].(string)
 			level, _ := r["level"].(string)
+			if tool == "scanner.zizmor" {
+				if properties, ok := r["properties"].(map[string]any); ok {
+					if severity, ok := properties["zizmor/severity"].(string); ok {
+						level = severity
+					}
+				}
+			}
 			message := ruleID
 			if msg, ok := r["message"].(map[string]any); ok {
 				if value, ok := msg["text"].(string); ok && value != "" {
@@ -440,6 +455,70 @@ func redactCheckovOutput(raw []byte) ([]byte, error) {
 		return nil, fmt.Errorf("encode redacted scanner.checkov JSON: %w", err)
 	}
 	return out, nil
+}
+
+func redactZizmorOutput(raw []byte) ([]byte, error) {
+	var doc any
+	if err := json.Unmarshal(raw, &doc); err != nil {
+		return nil, fmt.Errorf("parse scanner.zizmor SARIF: %w", err)
+	}
+	if err := validateScannerDocument("scanner.zizmor", doc); err != nil {
+		return nil, fmt.Errorf("parse scanner.zizmor SARIF: %w", err)
+	}
+	runs := make([]any, 0)
+	for _, value := range doc.(map[string]any)["runs"].([]any) {
+		run := value.(map[string]any)
+		results := make([]any, 0)
+		for _, item := range run["results"].([]any) {
+			original := item.(map[string]any)
+			result := map[string]any{"ruleId": original["ruleId"]}
+			if level, ok := original["level"].(string); ok {
+				result["level"] = level
+			}
+			if message, ok := original["message"].(map[string]any); ok {
+				if value, ok := message["text"].(string); ok {
+					result["message"] = map[string]any{"text": value}
+				}
+			}
+			if properties, ok := original["properties"].(map[string]any); ok {
+				safe := map[string]any{}
+				for _, key := range []string{"zizmor/severity", "zizmor/confidence", "zizmor/persona"} {
+					if value, ok := properties[key].(string); ok {
+						safe[key] = value
+					}
+				}
+				if len(safe) > 0 {
+					result["properties"] = safe
+				}
+			}
+			locations := make([]any, 0)
+			if rows, ok := original["locations"].([]any); ok {
+				for _, row := range rows {
+					location, _ := row.(map[string]any)
+					physical, _ := location["physicalLocation"].(map[string]any)
+					artifact, _ := physical["artifactLocation"].(map[string]any)
+					region, _ := physical["region"].(map[string]any)
+					path, _ := artifact["uri"].(string)
+					if path == "" {
+						continue
+					}
+					cleanRegion := map[string]any{}
+					for _, key := range []string{"startLine", "startColumn", "endLine", "endColumn"} {
+						if number, ok := region[key].(float64); ok {
+							cleanRegion[key] = number
+						}
+					}
+					locations = append(locations, map[string]any{"physicalLocation": map[string]any{"artifactLocation": map[string]any{"uri": path}, "region": cleanRegion}})
+				}
+			}
+			if len(locations) > 0 {
+				result["locations"] = locations
+			}
+			results = append(results, result)
+		}
+		runs = append(runs, map[string]any{"tool": map[string]any{"driver": map[string]any{"name": "zizmor"}}, "invocations": []any{map[string]any{"executionSuccessful": true}}, "results": results})
+	}
+	return json.Marshal(map[string]any{"version": "2.1.0", "runs": runs})
 }
 
 func redactCheckovValue(value any) {

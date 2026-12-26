@@ -1,6 +1,6 @@
 # Scanner expansion plan
 
-This document tracks proposed coverage. It does not change the default workflow or claim that a proposed adapter is implemented. The standalone asset candidates and their exact release digests are in [`packaging/standalone/scanner-assets.json`](../packaging/standalone/scanner-assets.json). Every platform entry is an upstream release asset SHA-256, not a checksum of an unpacked executable. A release pipeline must verify the downloaded archive, its contents, required data, license notices, and tool behavior before redistribution.
+This document tracks proposed coverage after the optional Zizmor adapter landed. It does not change the default workflow. The standalone asset candidates and their exact release digests are in [`packaging/standalone/scanner-assets.json`](../packaging/standalone/scanner-assets.json). Every platform entry is an upstream release asset SHA-256, not a checksum of an unpacked executable. A release pipeline must verify the downloaded archive, its contents, required data, license notices, and tool behavior before redistribution.
 
 ## Coverage model
 
@@ -8,7 +8,7 @@ Caphe already has broad repository SAST through Opengrep; dependency inventory t
 
 | Target | Current path | Candidate addition | Distinct evidence and condition |
 | --- | --- | --- | --- |
-| GitHub Actions | Poutine | [zizmor](https://github.com/zizmorcore/zizmor) | Additional static workflow audits. Run locally with `--offline`; SARIF output. Optional typed adapter; no token or online audits in the default workflow. |
+| GitHub Actions | Poutine and optional [Zizmor](https://github.com/zizmorcore/zizmor) | Broader fixture coverage | Zizmor has a typed offline SARIF adapter and checksum-pinned managed installer. It does not run in the default or standalone workflow. |
 | Go | Opengrep, Syft, Grype, OSV-Scanner | [gosec](https://github.com/securego/gosec) | Go AST/SSA and taint rules. Needs a Go toolchain and resolvable module dependencies; distinguish package load errors from clean scans. Optional typed adapter. |
 | Rust | Opengrep, Syft, Grype, OSV-Scanner | [cargo-deny](https://github.com/EmbarkStudios/cargo-deny) | Dependency license/source/bans policy, rather than another advisory matcher. Existing OSV/Grype findings should be correlated by package and advisory. Explore an optional adapter after output and offline data tests. |
 | Java and Kotlin | Opengrep, Syft, Grype, OSV-Scanner | [SpotBugs](https://github.com/spotbugs/spotbugs) plus security rules, or [PMD](https://github.com/pmd/pmd) | JVM-specific analysis requires compiled classes or a Java runtime and versioned rules. Assess rule licensing and build execution before choosing a bundle. PMD's TypeScript support is copy/paste detection only, not TypeScript SAST. |
@@ -23,14 +23,14 @@ Fuzzing needs a user-supplied harness and a bounded execution profile. It cannot
 
 ## Packaging and license decisions
 
-- [zizmor](https://github.com/zizmorcore/zizmor/blob/main/LICENSE) is MIT and [gosec](https://github.com/securego/gosec) is Apache-2.0. Their versioned candidate assets are in the manifest. Gosec's binary does not include a Go toolchain or project dependencies.
+- [zizmor](https://github.com/zizmorcore/zizmor/blob/main/LICENSE) is MIT and has an optional adapter and managed installer. It is still only a standalone *candidate*; including its binary would require a license notice. [gosec](https://github.com/securego/gosec) is Apache-2.0 and remains a candidate. Gosec's binary does not include a Go toolchain or project dependencies.
 - [Hadolint](https://github.com/hadolint/hadolint/blob/master/LICENSE) is GPL-3.0. Keep the adapter independent from packaging. The manifest marks its assets `review-required`; do not include them automatically in the standalone release.
 - [KICS](https://github.com/Checkmarx/kics/blob/master/LICENSE) is Apache-2.0. [TFLint](https://github.com/terraform-linters/tflint) release binaries include BUSL-1.1 code alongside MPL-2.0 code, so they are excluded from the permissive bundle shortlist.
 - Third-party rule sets, scanner databases, plugins, and templates need separate version, digest, license, and update policy. An executable pin alone does not make scanner evidence reproducible.
 
 ## Integration sequence
 
-1. Land typed optional zizmor, gosec, and Hadolint adapters with fixed arguments, strict config allowlists, bounded output, real output fixtures, and malformed/error-output tests. Keep the default workflow and managed runtime installer unchanged. Record scanner versions in execution evidence.
+1. Extend the optional Zizmor fixture coverage. Evaluate gosec and Hadolint adapters with fixed arguments, strict config allowlists, bounded output, real output fixtures, and malformed/error-output tests. Keep the default workflow unchanged and record scanner versions in execution evidence.
 2. Have the standalone release branch consume the shared manifest only after verifying every platform asset, unpacked layout, license notices, and required data. Leave `review-required` assets out of published artifacts pending a redistribution decision.
 3. Add language and IaC fixture tests for Go, Rust, Java, Kotlin, JavaScript, TypeScript, Terraform, and OpenTofu. Publish a coverage matrix that distinguishes source SAST, dependency findings, IaC checks, and skipped tools. Add a tool to the default workflow only after those tests and offline behavior are defined.
 4. Design DAST and fuzz target contracts as separate proposals before introducing active network traffic or execution of project code.

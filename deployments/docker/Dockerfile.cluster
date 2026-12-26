@@ -10,7 +10,7 @@ RUN --mount=type=cache,target=/var/cache/caphe-model /out/caphe setup --non-inte
 FROM alpine:3.22 AS tools
 RUN apk add --no-cache bash ca-certificates curl tar
 COPY scripts/install-tools.sh /tmp/install-tools.sh
-RUN bash /tmp/install-tools.sh --bin-dir /opt/caphe/bin --tools poutine,syft,grype,gitleaks
+RUN bash /tmp/install-tools.sh --bin-dir /opt/caphe/bin --tools poutine,syft,grype,gitleaks,zizmor
 
 FROM ubuntu:24.04
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates git libgomp1 libstdc++6 && groupadd -g 65532 caphe && useradd -u 65532 -g caphe caphe && mkdir -p /var/lib/caphe/cluster && chown -R caphe:caphe /var/lib/caphe

@@ -5,11 +5,11 @@ description: Build Caphe, install the scanners your workflow needs, and run a fi
 
 import { Aside, Steps } from '@astrojs/starlight/components';
 
-Caphe publishes checksum-pinned release binaries through its Homebrew tap. A source build remains available for contributors.
+Caphe publishes ordinary release archives for macOS, Linux, and Windows, plus a Homebrew tap for macOS. A source build remains available for contributors. The [platform matrix](../platform-support/) explains scanner asset gaps and the separate standalone build.
 
 ## Requirements
 
-- Homebrew for the shortest install, or Go 1.27+ for a source build.
+- Homebrew on macOS for the shortest install, a matching release archive on Linux or Windows, or Go 1.27+ for a source build.
 - Only the scanner executables referenced by your selected workflow. The included local demo needs [Opengrep](https://github.com/opengrep/opengrep) and [Syft](https://github.com/anchore/syft).
 - No GPU, LLM API key, Docker, Kubernetes, or database server is required.
 
@@ -22,9 +22,9 @@ Caphe publishes checksum-pinned release binaries through its Homebrew tap. A sou
    caphe version
    ```
 
-   For a source build, clone the repository and run `go build -o caphe ./cmd/caphe` with Go 1.27 or newer.
+   On Linux or Windows, download the matching archive from [GitHub Releases](https://github.com/andrew-ships-stuff/caphe/releases) and extract it. For a source build, clone the repository and run `go build -o caphe ./cmd/caphe` with Go 1.27 or newer.
 
-   On macOS or Linux, `make install` builds and installs Caphe and calls `install-tools` for the checksum-pinned managed set: Opengrep, Poutine, actionlint, Syft, Grype, Gitleaks, and `llama.cpp`. The default destination is `${XDG_CACHE_HOME:-$HOME/.cache}/caphe/bin`; add it to `PATH` to invoke Caphe. Override `CAPHE_CACHE` for another cache location or `TOOLS=syft,grype` for a subset. Use `make build` to build without downloading tools. The default Opengrep ruleset still requires network access.
+   On macOS or Linux, `make install` builds and installs Caphe and calls `install-tools` for the checksum-pinned managed set: Opengrep, Poutine, actionlint, Syft, Grype, Gitleaks, and `llama.cpp`. The default destination is `${XDG_CACHE_HOME:-$HOME/.cache}/caphe/bin`. Use `TOOLS=syft,grype` for a subset; `CAPHE_TOOL_BIN` sets the managed tool destination. On Windows, the ordinary archive includes a PowerShell installer used by `caphe setup --install`. Use `make build` to build only Caphe. The default Opengrep ruleset still requires network access.
 
 2. **Complete first-run setup**
 
@@ -32,7 +32,7 @@ Caphe publishes checksum-pinned release binaries through its Homebrew tap. A sou
    caphe setup
    ```
 
-   Setup initializes local state, lets you choose the default scanners and bounded CPU inference, and offers to install every missing checksum-pinned tool needed by that selection. When Grype is selected, installation also verifies and updates its vulnerability database. Caphe discovers its managed tool directory automatically, so no shell `PATH` edit is required. Run `caphe setup --install` later to repair a partial installation, or `caphe doctor` to inspect it. Caphe does not substitute generated or mock findings.
+   Setup initializes local state, lets you choose scanners and bounded CPU inference, and offers to install missing selected checksum-pinned tools where upstream native assets are available. When Grype is selected and available, installation also verifies and updates its vulnerability database. Caphe discovers its managed tool directory automatically, so no shell `PATH` edit is required. Run `caphe setup --install` later to repair a partial installation, or `caphe doctor` to inspect it. Caphe does not substitute generated or mock findings. Zizmor is an optional offline GitHub Actions scanner; select it explicitly with `caphe setup --tools zizmor --install --non-interactive --ai=false`.
 
 3. **Run the fixed audit workflow**
 

@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "status": "proposed; no asset is installed or bundled by this manifest",
+  "status": "standalone candidates only; zizmor is installed separately by managed installers but is not bundled",
   "source": "GitHub release asset digest fields, checked 2026-12-20",
   "assets": [
     {
