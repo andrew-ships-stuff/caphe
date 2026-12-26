@@ -8,8 +8,8 @@ const href = (path: string) => `${base}${path.replace(/^\//, '')}`;
 const principles = [
   { icon: Cpu, title: 'CPU-native', text: 'Release binaries include the pinned native runtime. CPU inference is enabled by default, shares model weights across concurrent reviews, and stays local.' },
   { icon: Workflow, title: 'Deterministic by design', text: 'Compile validated YAML into a content-addressed lock, then execute a fixed dependency graph.' },
-  { icon: ShieldCheck, title: 'Evidence over assumptions', text: 'Preserve raw scanner output, normalize provenance, and keep hypotheses separate from confirmed observations.' },
-  { icon: Laptop, title: 'Portable foundations', text: 'Standard builds cover macOS, Linux, and Windows. A separate macOS/Linux standalone build embeds five scanners, four local rules, and offline first-run data. Self-hosted templates cover Docker Compose, EKS, ECS, and SQS-triggered Lambda; fixed-target audits can run from a Temporal worker. Private listeners can use optional TLS 1.3. Use caphe workflow run LOCKFILE --resume EXECUTION_ID to verify and reuse eligible local task results, or caphe system tls-probe HOST:PORT to inspect endpoint TLS negotiation.' }
+  { icon: ShieldCheck, title: 'Evidence over assumptions', text: 'Retain scanner evidence, remove sensitive source excerpts where needed, and keep hypotheses separate from scanner observations.' },
+  { icon: Laptop, title: 'Portable foundations', text: 'Standard builds cover macOS, Linux, and Windows, with upstream scanner asset limits. A separate macOS/Linux standalone build embeds five scanners and offline first-run data. Self-hosted templates cover Docker Compose, EKS, ECS, SQS-triggered Lambda, and fixed-target Temporal workers. A Cloudflare Worker can proxy the authenticated cluster API to a separately hosted Caphe service.' }
 ];
 const integrations = [
   { icon: ScanSearch, name: 'Opengrep', category: 'SAST', status: 'available', text: 'JSON scan output with source locations and complete result preservation.' },
@@ -20,7 +20,8 @@ const integrations = [
   { icon: ShieldCheck, name: 'OPA', category: 'Policy', status: 'available', text: 'Explicit Rego policy and query evaluation with structured violation results.' },
   { icon: PackageSearch, name: 'OSV-Scanner', category: 'SCA', status: 'available', text: 'Dependency vulnerabilities normalized from OSV-Scanner v2 JSON.' },
   { icon: ScanSearch, name: 'Checkov', category: 'IaC', status: 'available', text: 'Failed infrastructure checks from single- or multi-framework JSON.' },
-  { icon: ShieldCheck, name: 'Kubescape', category: 'Kubernetes', status: 'available', text: 'Kubernetes posture findings normalized from SARIF.' }
+  { icon: ShieldCheck, name: 'Kubescape', category: 'Kubernetes', status: 'available', text: 'Kubernetes posture findings normalized from SARIF.' },
+  { icon: ScanSearch, name: 'Zizmor', category: 'CI/CD', status: 'available', text: 'Optional offline GitHub Actions scan with normalized SARIF evidence.' }
 ];
 ---
 <BaseLayout title="Caphe — Scan repositories and investigate findings" description="Caphe scans local directories, ZIP archives, and HTTPS Git repositories with open source security tools and produces evidence-backed reports.">
@@ -36,7 +37,7 @@ const integrations = [
           <a class="button primary" href={href('/docs/getting-started/')}>Get Started <ArrowRight size={17}/></a>
           <a class="button secondary" href="https://github.com/andrew-ships-stuff/caphe"><GitFork size={17}/> View on GitHub</a>
         </div>
-        <div class="hero-proof" aria-label="Core properties"><span><CircleCheck/>Fixed execution DAG</span><span><CircleCheck/>Raw evidence retained</span><span><CircleCheck/>AI stays optional</span></div>
+        <div class="hero-proof" aria-label="Core properties"><span><CircleCheck/>Fixed execution DAG</span><span><CircleCheck/>Scanner evidence retained</span><span><CircleCheck/>AI stays optional</span></div>
       </div>
       <TerminalDemo />
     </div>
@@ -76,7 +77,7 @@ const integrations = [
   </section>
 
   <section class="integrations section">
-    <div class="section-heading"><span>04 / Adapters</span><h2>Bring mature scanners. Keep their evidence intact.</h2><p>Nine typed adapters are implemented today, with strict configuration and normalized evidence.</p></div>
+    <div class="section-heading"><span>04 / Adapters</span><h2>Bring mature scanners. Keep traceable evidence.</h2><p>Ten typed adapters are implemented today, with strict configuration and normalized evidence. Your workflow chooses which ones run.</p></div>
     <div class="integration-grid">
       {integrations.map(({ icon: Icon, name, category, text }) => <article><div class="integration-top"><Icon/><span>{category}</span><em><CircleCheck/>Available</em></div><h3>{name}</h3><p>{text}</p></article>)}
     </div>
@@ -87,7 +88,7 @@ const integrations = [
     <div class="hardware-panel">
       <div><span class="kicker">05 / Hardware independence</span><h2>Local-first. CPU-conscious. Useful with AI switched off.</h2><p>Hardware inspection and conservative model recommendations use available memory—not aspirational specs. Recommendations are explicitly unvalidated until measured against a model, context size, concurrency, and task.</p><a class="text-link" href={href('/docs/cpu-inference/')}>Understand CPU inference <ArrowRight size={16}/></a></div>
       <div class="environments" aria-label="Deployment status">
-        <div><strong>macOS</strong><span class="available">Build target</span></div><div><strong>Linux</strong><span class="available">Build target</span></div><div><strong>Windows</strong><span class="available">Build target</span></div><div><strong>Docker</strong><span class="available">Compose</span></div><div><strong>Kubernetes</strong><span class="available">Helm</span></div><div><strong>GPU</strong><span class="neutral">Not required</span></div>
+        <div><strong>macOS</strong><span class="available">Build target</span></div><div><strong>Linux</strong><span class="available">Build target</span></div><div><strong>Windows</strong><span class="available">Build target</span></div><div><strong>Docker</strong><span class="available">Compose</span></div><div><strong>Kubernetes</strong><span class="available">Helm</span></div><div><strong>Cloudflare</strong><span class="available">API edge proxy</span></div>
       </div>
     </div>
   </section>

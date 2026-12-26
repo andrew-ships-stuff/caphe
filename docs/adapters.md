@@ -11,7 +11,7 @@ Implemented:
 - Poutine: analyzes local CI/CD workflows in quiet SARIF mode and parses its results while retaining the original SARIF artifact. Caphe's generated `.poutine.yml` disables Poutine's version check.
 - Zizmor: audits local GitHub Actions workflows in offline SARIF mode. It is optional and is not part of `caphe:default` or the standalone bundle. Caphe keeps rule, severity, message, and location evidence while removing source snippets and code flows from the stored SARIF artifact.
 
-External output is capped at 64 MiB per invocation and stderr at 1 MiB. The raw output artifact is preserved only after a successful parse. The end-to-end workflow installs a checksum-verified, pinned Poutine release and scans the repository through the compiled executor.
+External output is capped at 64 MiB per invocation and stderr at 1 MiB. Scanner artifacts are retained only after a successful parse; redaction is applied before storage for adapters whose output may contain sensitive source excerpts. The end-to-end workflow installs a checksum-verified, pinned Poutine release and scans the repository through the compiled executor.
 
 The managed installers use checksum-pinned releases in a Caphe-owned cache directory, defaulting to `${XDG_CACHE_HOME:-$HOME/.cache}/caphe/bin` on macOS and Linux. They do not mutate system package state. Opengrep 2.2.0 is managed where a pinned binary is available, but its default remote ruleset still needs network access. OPA, OSV-Scanner, and Kubescape have managed pins; Checkov must be installed independently and discovered on `PATH`. Actionlint is a repository/CI validation companion and is not exposed as a scanner adapter.
 
@@ -25,4 +25,4 @@ Run `caphe setup --install` to choose scanners interactively and install missing
 | `scanner.kubescape` | Optional relative `useArtifactsFrom` directory | SARIF results from a local repository scan |
 | `scanner.zizmor` | No configuration keys; fixed offline scan of the target directory | SARIF 2.1.0 findings, with zizmor severity and source location; source excerpts and code flows removed |
 
-To add an adapter, implement `internal/adapters.Adapter`, use a fixed ID and contract version, strictly validate JSON configuration, construct typed arguments, preserve raw output, and register it in `DefaultRegistry`. Dynamic Go plugins are intentionally unsupported.
+To add an adapter, implement `internal/adapters.Adapter`, use a fixed ID and contract version, strictly validate JSON configuration, construct typed arguments, retain safe scanner evidence, and register it in `DefaultRegistry`. Dynamic Go plugins are intentionally unsupported.
