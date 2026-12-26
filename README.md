@@ -301,6 +301,8 @@ caphe findings list --json   # structured findings
 
 Full documentation lives in [docs/](docs/) and is published to the [GitHub wiki](https://github.com/andrew-ships-stuff/caphe/wiki): every merge to `main` syncs the two automatically, and `make wiki-sync` performs a manual sync.
 
+Agent contributors should start with [AGENTS.md](AGENTS.md). Task-specific skills are provided for [Codex](.agents/skills/) and [Claude Code](.claude/skills/) with matching, repository-local instructions.
+
 - [Getting started](docs/getting-started.md) — install, first audit, demo fixture
 - [Command reference](docs/cli.md) — every command and flag
 - [Audit bundles](docs/audit.md) · [Workflows and lockfiles](docs/workflows.md) · [Scanner adapters](docs/adapters.md) · [Architecture](docs/architecture.md)
