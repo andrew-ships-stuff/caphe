@@ -85,7 +85,7 @@ func TestManagedInstallerCommand(t *testing.T) {
 	name, args := managedInstallerCommand("/tmp/installer", "/tmp/tools", []string{"gitleaks", "zizmor"})
 	joined := strings.Join(args, " ")
 	if runtime.GOOS == "windows" {
-		if name != "powershell.exe" || !strings.Contains(joined, "-File /tmp/installer -BinDir /tmp/tools -Tools gitleaks,zizmor") {
+		if name != "powershell.exe" && !strings.HasSuffix(strings.ToLower(name), "pwsh.exe") || !strings.Contains(joined, "-File /tmp/installer -BinDir /tmp/tools -Tools gitleaks,zizmor") {
 			t.Fatalf("Windows installer command = %q %q", name, joined)
 		}
 	} else if name != "bash" || !strings.Contains(joined, "--bin-dir /tmp/tools --tools gitleaks,zizmor") {

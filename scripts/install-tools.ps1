@@ -58,7 +58,14 @@ try {
     $download = Join-Path $tempDir $fileName
     $url = "https://github.com/$repo/releases/download/$tag/$fileName"
     Invoke-WebRequest -Uri $url -OutFile $download
-    $actual = (Get-FileHash -Path $download -Algorithm SHA256).Hash.ToLowerInvariant()
+    $stream = [System.IO.File]::OpenRead($download)
+    $hasher = [System.Security.Cryptography.SHA256]::Create()
+    try {
+      $actual = [System.BitConverter]::ToString($hasher.ComputeHash($stream)).Replace('-', '').ToLowerInvariant()
+    } finally {
+      $stream.Dispose()
+      $hasher.Dispose()
+    }
     if ($actual -ne $digest) { throw "SHA-256 mismatch for $fileName" }
 
     $source = $download

@@ -235,7 +235,11 @@ func managedInstallerName() string {
 
 func managedInstallerCommand(installer, binDir string, requested []string) (string, []string) {
 	if runtime.GOOS == "windows" {
-		return "powershell.exe", []string{"-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", installer, "-BinDir", binDir, "-Tools", strings.Join(requested, ",")}
+		name := "powershell.exe"
+		if path, err := exec.LookPath("pwsh"); err == nil {
+			name = path
+		}
+		return name, []string{"-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", installer, "-BinDir", binDir, "-Tools", strings.Join(requested, ",")}
 	}
 	return "bash", []string{installer, "--bin-dir", binDir, "--tools", strings.Join(requested, ",")}
 }
