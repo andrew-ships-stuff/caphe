@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: MIT
+rules:
+  - id: caphe.rust.injection.command-shell
+    message: A shell interpreter is started as a child process; review whether untrusted input can reach the command.
+    severity: WARNING
+    languages: [rust]
+    patterns:
+      - pattern-either:
+          - pattern: Command::new("sh")
+          - pattern: Command::new("bash")
+          - pattern: Command::new("/bin/sh")
+          - pattern: Command::new("/bin/bash")
+          - pattern: Command::new("cmd")
+          - pattern: Command::new("cmd.exe")
+    metadata:
+      owner: Caphe
+      supported_engine: "2.2.0"
+      provenance: Original Caphe rule
+      license: MIT
+      rationale: A shell command string can interpret metacharacters.
+      severity_rationale: The pattern does not establish attacker control.
+      fixtures:
+        positive: tests/fixtures/rules/core/rust-command-shell/positive.rs
+        negative: tests/fixtures/rules/core/rust-command-shell/negative.rs
+        expected_start_line: 4
+        expected_end_line: 4

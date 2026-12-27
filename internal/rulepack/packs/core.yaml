@@ -1,4 +1,98 @@
 rules:
+    - id: caphe.c.injection.format-string
+      message: A printf-family call uses a non-literal format string; review the data source.
+      severity: WARNING
+      languages: [c]
+      patterns:
+        - pattern-either:
+            - patterns:
+                - pattern: printf($FMT)
+                - pattern-not: printf("...")
+            - patterns:
+                - pattern: sprintf($BUF, $FMT)
+                - pattern-not: sprintf($BUF, "...")
+            - patterns:
+                - pattern: fprintf($STREAM, $FMT)
+                - pattern-not: fprintf($STREAM, "...")
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: A format string taken from input can read or write memory through conversion specifiers.
+        severity_rationale: The pattern does not establish attacker control of the format string.
+        fixtures:
+            positive: tests/fixtures/rules/core/c-format-string/positive.c
+            negative: tests/fixtures/rules/core/c-format-string/negative.c
+            expected_start_line: 4
+            expected_end_line: 4
+    - id: caphe.c.injection.system-call
+      message: A shell command is executed from C code; review whether untrusted input can reach it.
+      severity: WARNING
+      languages: [c]
+      patterns:
+        - pattern-either:
+            - pattern: system($CMD)
+            - pattern: popen($CMD, $MODE)
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: system and popen pass command text to a shell, which interprets metacharacters.
+        severity_rationale: The pattern does not establish attacker control.
+        fixtures:
+            positive: tests/fixtures/rules/core/c-system-call/positive.c
+            negative: tests/fixtures/rules/core/c-system-call/negative.c
+            expected_start_line: 4
+            expected_end_line: 4
+    - id: caphe.cpp.injection.format-string
+      message: A printf-family call uses a non-literal format string; review the data source.
+      severity: WARNING
+      languages: [cpp]
+      patterns:
+        - pattern-either:
+            - patterns:
+                - pattern: printf($FMT)
+                - pattern-not: printf("...")
+            - patterns:
+                - pattern: sprintf($BUF, $FMT)
+                - pattern-not: sprintf($BUF, "...")
+            - patterns:
+                - pattern: fprintf($STREAM, $FMT)
+                - pattern-not: fprintf($STREAM, "...")
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: A format string taken from input can read or write memory through conversion specifiers.
+        severity_rationale: The pattern does not establish attacker control of the format string.
+        fixtures:
+            positive: tests/fixtures/rules/core/cpp-format-string/positive.cpp
+            negative: tests/fixtures/rules/core/cpp-format-string/negative.cpp
+            expected_start_line: 4
+            expected_end_line: 4
+    - id: caphe.cpp.injection.system-call
+      message: A shell command is executed from C++ code; review whether untrusted input can reach it.
+      severity: WARNING
+      languages: [cpp]
+      patterns:
+        - pattern-either:
+            - pattern: system($CMD)
+            - pattern: popen($CMD, $MODE)
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: system and popen pass command text to a shell, which interprets metacharacters.
+        severity_rationale: The pattern does not establish attacker control.
+        fixtures:
+            positive: tests/fixtures/rules/core/cpp-system-call/positive.cpp
+            negative: tests/fixtures/rules/core/cpp-system-call/negative.cpp
+            expected_start_line: 4
+            expected_end_line: 4
     - id: caphe.go.shell-command
       message: A shell runs a command string; review whether untrusted input can reach it.
       severity: WARNING
@@ -542,6 +636,50 @@ rules:
             negative: tests/fixtures/rules/core/python-unverified-ssl-context/negative.py
             expected_start_line: 6
             expected_end_line: 6
+    - id: caphe.rust.tls.cert-verification-disabled
+      message: TLS certificate or hostname verification is disabled for this client.
+      severity: ERROR
+      languages: [rust]
+      patterns:
+        - pattern-either:
+            - pattern: $C.danger_accept_invalid_certs(true)
+            - pattern: $C.danger_accept_invalid_hostnames(true)
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: These options remove certificate and hostname checks from the TLS handshake.
+        severity_rationale: The setting itself removes a transport security check, though exploitability depends on use.
+        fixtures:
+            positive: tests/fixtures/rules/core/rust-cert-verification-disabled/positive.rs
+            negative: tests/fixtures/rules/core/rust-cert-verification-disabled/negative.rs
+            expected_start_line: 2
+            expected_end_line: 3
+    - id: caphe.rust.injection.command-shell
+      message: A shell interpreter is started as a child process; review whether untrusted input can reach the command.
+      severity: WARNING
+      languages: [rust]
+      patterns:
+        - pattern-either:
+            - pattern: Command::new("sh")
+            - pattern: Command::new("bash")
+            - pattern: Command::new("/bin/sh")
+            - pattern: Command::new("/bin/bash")
+            - pattern: Command::new("cmd")
+            - pattern: Command::new("cmd.exe")
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: A shell command string can interpret metacharacters.
+        severity_rationale: The pattern does not establish attacker control.
+        fixtures:
+            positive: tests/fixtures/rules/core/rust-command-shell/positive.rs
+            negative: tests/fixtures/rules/core/rust-command-shell/negative.rs
+            expected_start_line: 4
+            expected_end_line: 4
     - id: caphe.scala.injection.command-exec
       message: The Java runtime executes a command; review whether untrusted input can reach it.
       severity: WARNING

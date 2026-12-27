@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: MIT
+rules:
+  - id: caphe.cpp.injection.system-call
+    message: A shell command is executed from C++ code; review whether untrusted input can reach it.
+    severity: WARNING
+    languages: [cpp]
+    patterns:
+      - pattern-either:
+          - pattern: system($CMD)
+          - pattern: popen($CMD, $MODE)
+    metadata:
+      owner: Caphe
+      supported_engine: "2.2.0"
+      provenance: Original Caphe rule
+      license: MIT
+      rationale: system and popen pass command text to a shell, which interprets metacharacters.
+      severity_rationale: The pattern does not establish attacker control.
+      fixtures:
+        positive: tests/fixtures/rules/core/cpp-system-call/positive.cpp
+        negative: tests/fixtures/rules/core/cpp-system-call/negative.cpp
+        expected_start_line: 4
+        expected_end_line: 4
