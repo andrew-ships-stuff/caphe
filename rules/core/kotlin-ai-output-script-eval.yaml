@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: MIT
+rules:
+  - id: caphe.kotlin.ai.output-script-eval
+    message: Model-labeled text is evaluated as a script; review whether generated content can execute code.
+    severity: WARNING
+    languages: [kotlin]
+    patterns:
+      - pattern: $ENGINE.eval($OUTPUT)
+      - metavariable-regex:
+          metavariable: $OUTPUT
+          regex: (?i).*(llm|model|completion|generated|ai[_-]?output|ai[_-]?response|ai[_-]?result|agent[_-]?output|agent[_-]?response).*
+    metadata:
+      owner: Caphe
+      supported_engine: "2.2.0"
+      provenance: Original Caphe rule
+      license: MIT
+      rationale: Script-engine evaluation interprets text as code, while model output may contain attacker-influenced instructions.
+      severity_rationale: Variable naming is only a source heuristic; dataflow and attacker control are not established.
+      fixtures:
+        positive: tests/fixtures/rules/core/kotlin-ai-output-script-eval/positive.kt
+        negative: tests/fixtures/rules/core/kotlin-ai-output-script-eval/negative.kt
+        expected_start_line: 2
+        expected_end_line: 2

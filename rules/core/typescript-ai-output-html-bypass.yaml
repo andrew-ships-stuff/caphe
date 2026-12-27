@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: MIT
+rules:
+  - id: caphe.typescript.ai.output-html-bypass
+    message: Model-labeled text bypasses Angular HTML sanitization; review the rendered content.
+    severity: WARNING
+    languages: [typescript]
+    patterns:
+      - pattern: $SANITIZER.bypassSecurityTrustHtml($OUTPUT)
+      - metavariable-regex:
+          metavariable: $OUTPUT
+          regex: (?i).*(llm|model|completion|generated|ai[_-]?output|ai[_-]?response|ai[_-]?result|agent[_-]?output|agent[_-]?response).*
+    metadata:
+      owner: Caphe
+      supported_engine: "2.2.0"
+      provenance: Original Caphe rule
+      license: MIT
+      rationale: Trust-bypass APIs remove Angular's normal HTML sanitization from model-labeled content.
+      severity_rationale: Variable naming is only a source heuristic; dataflow and attacker control are not established.
+      fixtures:
+        positive: tests/fixtures/rules/core/typescript-ai-output-html-bypass/positive.ts
+        negative: tests/fixtures/rules/core/typescript-ai-output-html-bypass/negative.ts
+        expected_start_line: 2
+        expected_end_line: 2

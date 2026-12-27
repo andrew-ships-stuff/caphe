@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: MIT
+rules:
+  - id: caphe.scala.ai.output-sql
+    message: Model-labeled text is executed as SQL; review for injection and unintended database actions.
+    severity: WARNING
+    languages: [scala]
+    patterns:
+      - pattern-either:
+          - pattern: $STATEMENT.execute($OUTPUT)
+          - pattern: $STATEMENT.executeQuery($OUTPUT)
+          - pattern: $STATEMENT.executeUpdate($OUTPUT)
+      - metavariable-regex:
+          metavariable: $OUTPUT
+          regex: (?i).*(llm|model|completion|generated|ai[_-]?output|ai[_-]?response|ai[_-]?result|agent[_-]?output|agent[_-]?response).*
+    metadata:
+      owner: Caphe
+      supported_engine: "2.2.0"
+      provenance: Original Caphe rule
+      license: MIT
+      rationale: Statement execution treats its argument as SQL syntax rather than a bound parameter.
+      severity_rationale: Variable naming is only a source heuristic; query semantics and attacker control are not established.
+      fixtures:
+        positive: tests/fixtures/rules/core/scala-ai-output-sql/positive.scala
+        negative: tests/fixtures/rules/core/scala-ai-output-sql/negative.scala
+        expected_start_line: 3
+        expected_end_line: 3

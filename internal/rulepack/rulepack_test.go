@@ -23,7 +23,7 @@ func TestEmbeddedPacks(t *testing.T) {
 			t.Fatal(err)
 		}
 		hash := sha256.Sum256(pack.Bytes)
-		if pack.Digest != "sha256:"+hex.EncodeToString(hash[:]) || pack.EngineVersion != "2.2.0" || pack.Version != "1.2.0" {
+		if pack.Digest != "sha256:"+hex.EncodeToString(hash[:]) || pack.EngineVersion != "2.2.0" || pack.Version != "1.3.0" {
 			t.Fatalf("%s identity mismatch: %+v", name, pack)
 		}
 		var parsed struct {

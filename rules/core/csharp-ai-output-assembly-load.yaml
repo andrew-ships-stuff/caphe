@@ -1,0 +1,25 @@
+# SPDX-License-Identifier: MIT
+rules:
+  - id: caphe.csharp.ai.output-assembly-load
+    message: Model-labeled bytes are loaded as a .NET assembly; review for untrusted code execution.
+    severity: WARNING
+    languages: [csharp]
+    patterns:
+      - pattern-either:
+          - pattern: Assembly.Load($OUTPUT)
+          - pattern: Assembly.LoadFrom($OUTPUT)
+      - metavariable-regex:
+          metavariable: $OUTPUT
+          regex: (?i).*(llm|model|completion|generated|ai[_-]?output|ai[_-]?response|ai[_-]?result|agent[_-]?output|agent[_-]?response).*
+    metadata:
+      owner: Caphe
+      supported_engine: "2.2.0"
+      provenance: Original Caphe rule
+      license: MIT
+      rationale: Dynamically loading an assembly selected from model-labeled data can execute untrusted code.
+      severity_rationale: Variable naming is only a source heuristic; artifact provenance and attacker control are not established.
+      fixtures:
+        positive: tests/fixtures/rules/core/csharp-ai-output-assembly-load/positive.cs
+        negative: tests/fixtures/rules/core/csharp-ai-output-assembly-load/negative.cs
+        expected_start_line: 4
+        expected_end_line: 4

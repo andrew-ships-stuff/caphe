@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: MIT
+rules:
+  - id: caphe.python.ai.output-exec
+    message: Model-labeled text reaches exec; review whether generated content can execute code.
+    severity: WARNING
+    languages: [python]
+    patterns:
+      - pattern: exec($OUTPUT)
+      - metavariable-regex:
+          metavariable: $OUTPUT
+          regex: (?i).*(llm|model|completion|generated|ai[_-]?output|ai[_-]?response|ai[_-]?result|agent[_-]?output|agent[_-]?response).*
+    metadata:
+      owner: Caphe
+      supported_engine: "2.2.0"
+      provenance: Original Caphe rule
+      license: MIT
+      rationale: Model output can be steered by user or retrieved content and must not be treated as executable code.
+      severity_rationale: Variable naming is only a source heuristic; dataflow and attacker control are not established.
+      fixtures:
+        positive: tests/fixtures/rules/core/python-ai-output-exec/positive.py
+        negative: tests/fixtures/rules/core/python-ai-output-exec/negative.py
+        expected_start_line: 2
+        expected_end_line: 2

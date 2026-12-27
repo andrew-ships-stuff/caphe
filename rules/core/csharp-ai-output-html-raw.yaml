@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: MIT
+rules:
+  - id: caphe.csharp.ai.output-html-raw
+    message: Model-labeled text is emitted through Html.Raw; apply context-aware HTML encoding.
+    severity: WARNING
+    languages: [csharp]
+    patterns:
+      - pattern: Html.Raw($OUTPUT)
+      - metavariable-regex:
+          metavariable: $OUTPUT
+          regex: (?i).*(llm|model|completion|generated|ai[_-]?output|ai[_-]?response|ai[_-]?result|agent[_-]?output|agent[_-]?response).*
+    metadata:
+      owner: Caphe
+      supported_engine: "2.2.0"
+      provenance: Original Caphe rule
+      license: MIT
+      rationale: Html.Raw bypasses normal Razor HTML encoding for the supplied value.
+      severity_rationale: Variable naming is only a source heuristic; response context and attacker control are not established.
+      fixtures:
+        positive: tests/fixtures/rules/core/csharp-ai-output-html-raw/positive.cs
+        negative: tests/fixtures/rules/core/csharp-ai-output-html-raw/negative.cs
+        expected_start_line: 3
+        expected_end_line: 3

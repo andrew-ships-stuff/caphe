@@ -1,4 +1,50 @@
 rules:
+    - id: caphe.go.ai.output-sql
+      message: Model-labeled text is passed as a SQL statement; review for injection and unintended database actions.
+      severity: WARNING
+      languages: [go]
+      patterns:
+        - pattern-either:
+            - pattern: $DB.Query($OUTPUT, ...)
+            - pattern: $DB.Exec($OUTPUT, ...)
+        - metavariable-regex:
+            metavariable: $OUTPUT
+            regex: (?i).*(llm|model|completion|generated|ai[_-]?output|ai[_-]?response|ai[_-]?result|agent[_-]?output|agent[_-]?response).*
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: Passing generated text as the SQL statement bypasses the separation provided by parameterized query values.
+        severity_rationale: Variable naming is only a source heuristic; query semantics and attacker control are not established.
+        fixtures:
+            positive: tests/fixtures/rules/core/go-ai-output-sql/positive.go
+            negative: tests/fixtures/rules/core/go-ai-output-sql/negative.go
+            expected_start_line: 4
+            expected_end_line: 4
+    - id: caphe.go.ai.output-ssrf
+      message: Model-labeled text selects an HTTP request destination; validate destinations to prevent SSRF.
+      severity: WARNING
+      languages: [go]
+      patterns:
+        - pattern-either:
+            - pattern: http.Get($URL)
+            - pattern: http.Post($URL, ...)
+        - metavariable-regex:
+            metavariable: $URL
+            regex: (?i).*(llm|model|completion|generated|ai[_-]?output|ai[_-]?response|ai[_-]?result|agent[_-]?output|agent[_-]?response).*
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: Agent- or model-selected URLs can target internal services unless destinations are independently constrained.
+        severity_rationale: Variable naming is only a source heuristic; network reachability and destination validation are not established.
+        fixtures:
+            positive: tests/fixtures/rules/core/go-ai-output-ssrf/positive.go
+            negative: tests/fixtures/rules/core/go-ai-output-ssrf/negative.go
+            expected_start_line: 6
+            expected_end_line: 6
     - id: caphe.go.redirect.request-query
       message: A request query value is used directly as an HTTP redirect destination.
       severity: WARNING
