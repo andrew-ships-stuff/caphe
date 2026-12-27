@@ -1,20 +1,65 @@
 rules:
-    - id: caphe.javascript.ai.tool-dynamic-code
-      message: A JavaScript agent registers a dynamic tool; restrict model output and require approval.
+    - id: caphe.javascript.ai.output-function
+      message: Model-labeled text is compiled as JavaScript; review whether generated content can execute code.
       severity: WARNING
       languages: [javascript]
       patterns:
-        - pattern: 'new DynamicTool({ name: $NAME, func: $FUNC })'
+        - pattern: new Function($OUTPUT)
+        - metavariable-regex:
+            metavariable: $OUTPUT
+            regex: (?i).*(llm|model|completion|generated|ai[_-]?output|ai[_-]?response|ai[_-]?result|agent[_-]?output|agent[_-]?response).*
       metadata:
         owner: Caphe
         supported_engine: "2.2.0"
         provenance: Original Caphe rule
         license: MIT
-        rationale: Dynamic tool registration exposes an application callback to model-selected agent execution, where prompt or retrieval data must not become an implicit authorization boundary.
-        severity_rationale: The pattern does not establish that the callback performs a side effect or that approval is absent.
+        rationale: Function compiles text as executable JavaScript, and model output is not a trusted code source.
+        severity_rationale: Variable naming is only a source heuristic; dataflow and attacker control are not established.
         fixtures:
-            positive: tests/fixtures/rules/core/javascript-ai-tool-dynamic-code/positive.js
-            negative: tests/fixtures/rules/core/javascript-ai-tool-dynamic-code/negative.js
+            positive: tests/fixtures/rules/core/javascript-ai-output-function/positive.js
+            negative: tests/fixtures/rules/core/javascript-ai-output-function/negative.js
+            expected_start_line: 2
+            expected_end_line: 2
+    - id: caphe.javascript.ai.output-innerhtml
+      message: Model-labeled text is assigned to innerHTML; render as text or apply context-appropriate sanitization.
+      severity: WARNING
+      languages: [javascript]
+      patterns:
+        - pattern: $ELEMENT.innerHTML = $OUTPUT
+        - metavariable-regex:
+            metavariable: $OUTPUT
+            regex: (?i).*(llm|model|completion|generated|ai[_-]?output|ai[_-]?response|ai[_-]?result|agent[_-]?output|agent[_-]?response).*
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: Assigning model-controlled HTML to a browser parsing sink can create cross-site scripting.
+        severity_rationale: Variable naming is only a source heuristic; browser reachability and attacker control are not established.
+        fixtures:
+            positive: tests/fixtures/rules/core/javascript-ai-output-innerhtml/positive.js
+            negative: tests/fixtures/rules/core/javascript-ai-output-innerhtml/negative.js
+            expected_start_line: 2
+            expected_end_line: 2
+    - id: caphe.javascript.ai.output-ssrf
+      message: Model-labeled text selects an HTTP request destination; validate destinations to prevent SSRF.
+      severity: WARNING
+      languages: [javascript]
+      patterns:
+        - pattern: fetch($URL, ...)
+        - metavariable-regex:
+            metavariable: $URL
+            regex: (?i).*(llm|model|completion|generated|ai[_-]?output|ai[_-]?response|ai[_-]?result|agent[_-]?output|agent[_-]?response).*
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: Agent- or model-selected URLs can target internal services unless destinations are independently constrained.
+        severity_rationale: Variable naming is only a source heuristic; network reachability and destination validation are not established.
+        fixtures:
+            positive: tests/fixtures/rules/core/javascript-ai-output-ssrf/positive.js
+            negative: tests/fixtures/rules/core/javascript-ai-output-ssrf/negative.js
             expected_start_line: 2
             expected_end_line: 2
     - id: caphe.javascript.injection.child-process-exec

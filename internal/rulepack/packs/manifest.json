@@ -4,8 +4,8 @@
     {
       "name": "core",
       "version": "1.3.0",
-      "digest": "sha256:a4cbc42af303f43bf0f9fe43a3c3ec701fdf567578f854c48eeec3a6fe82a22a",
-      "ruleCount": 80,
+      "digest": "sha256:9c20e36295cb1db098541ab74fb00b66a7b9f1abcabba29e934b1862f7aa89ac",
+      "ruleCount": 96,
       "engineVersion": "2.2.0"
     },
     {
@@ -18,8 +18,8 @@
     {
       "name": "go",
       "version": "1.3.0",
-      "digest": "sha256:a2959919090ffd5e241b69b6919266060abec8c9a63a7832d16a344b66f6ead4",
-      "ruleCount": 7,
+      "digest": "sha256:6e22e148ea7912663dac8f3feba5e4e738c3e443918772761aaf4e261d7d15eb",
+      "ruleCount": 8,
       "engineVersion": "2.2.0"
     },
     {
@@ -32,21 +32,21 @@
     {
       "name": "javascript",
       "version": "1.3.0",
-      "digest": "sha256:cba12a3b12e38fc9c1ade9ae2e5f66b9c292f074aa741d19bc44abc066b9b6af",
-      "ruleCount": 8,
+      "digest": "sha256:d02228b35b84f500283afe03bd4278150f233a8d69741eef70952c1b21c67ed0",
+      "ruleCount": 10,
       "engineVersion": "2.2.0"
     },
     {
       "name": "python",
       "version": "1.3.0",
-      "digest": "sha256:6999b5fa24cdb939e9606fce3bd92aab0de89fad94e1f4d02d669c831f0082b7",
-      "ruleCount": 10,
+      "digest": "sha256:60af19ebfd8fd30e6c7efc5531500e6a9d29dca8e4ad0ffe82fe90f0428204c5",
+      "ruleCount": 17,
       "engineVersion": "2.2.0"
     },
     {
       "name": "typescript",
       "version": "1.3.0",
-      "digest": "sha256:56fe259a7231010259a5294a736aa50c188895136860c0b5ed9dfce8e69e1aab",
+      "digest": "sha256:5b0bc07e0044fcc8fbec17ec963af21e1721a277c6bca7d63a6f94002498287b",
       "ruleCount": 4,
       "engineVersion": "2.2.0"
     }

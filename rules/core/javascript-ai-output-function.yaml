@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: MIT
+rules:
+  - id: caphe.javascript.ai.output-function
+    message: Model-labeled text is compiled as JavaScript; review whether generated content can execute code.
+    severity: WARNING
+    languages: [javascript]
+    patterns:
+      - pattern: new Function($OUTPUT)
+      - metavariable-regex:
+          metavariable: $OUTPUT
+          regex: (?i).*(llm|model|completion|generated|ai[_-]?output|ai[_-]?response|ai[_-]?result|agent[_-]?output|agent[_-]?response).*
+    metadata:
+      owner: Caphe
+      supported_engine: "2.2.0"
+      provenance: Original Caphe rule
+      license: MIT
+      rationale: Function compiles text as executable JavaScript, and model output is not a trusted code source.
+      severity_rationale: Variable naming is only a source heuristic; dataflow and attacker control are not established.
+      fixtures:
+        positive: tests/fixtures/rules/core/javascript-ai-output-function/positive.js
+        negative: tests/fixtures/rules/core/javascript-ai-output-function/negative.js
+        expected_start_line: 2
+        expected_end_line: 2

@@ -1,0 +1,24 @@
+# SPDX-License-Identifier: MIT
+rules:
+  - id: caphe.php.ai.output-html
+    message: Model-labeled text is emitted directly into a response; apply context-aware HTML encoding.
+    severity: WARNING
+    languages: [php]
+    patterns:
+      - pattern: echo $OUTPUT;
+      - pattern-not: echo htmlspecialchars(...);
+      - metavariable-regex:
+          metavariable: $OUTPUT
+          regex: (?i).*(llm|model|completion|generated|ai[_-]?output|ai[_-]?response|ai[_-]?result|agent[_-]?output|agent[_-]?response).*
+    metadata:
+      owner: Caphe
+      supported_engine: "2.2.0"
+      provenance: Original Caphe rule
+      license: MIT
+      rationale: Direct response output may be interpreted as HTML or script by a browser.
+      severity_rationale: Variable naming is only a source heuristic; response context and attacker control are not established.
+      fixtures:
+        positive: tests/fixtures/rules/core/php-ai-output-html/positive.php
+        negative: tests/fixtures/rules/core/php-ai-output-html/negative.php
+        expected_start_line: 3
+        expected_end_line: 3

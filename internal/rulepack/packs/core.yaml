@@ -1,22 +1,25 @@
 rules:
-    - id: caphe.c.ai.tool-shell
-      message: A C application exposes an AI tool execution entry point; require explicit approval and argument boundaries.
+    - id: caphe.c.ai.output-dlopen
+      message: Model-labeled text selects a dynamic library for loading; review for untrusted code execution.
       severity: WARNING
       languages: [c]
       patterns:
-        - pattern: execute_ai_tool($CMD)
+        - pattern: dlopen($PATH, ...)
+        - metavariable-regex:
+            metavariable: $PATH
+            regex: (?i).*(llm|model|completion|generated|ai[_-]?output|ai[_-]?response|ai[_-]?result|agent[_-]?output|agent[_-]?response).*
       metadata:
         owner: Caphe
         supported_engine: "2.2.0"
         provenance: Original Caphe rule
         license: MIT
-        rationale: A named AI tool entry point can turn model or retrieval data into application actions unless arguments and approval are validated outside the model.
-        severity_rationale: The pattern does not establish missing approval or a side effect.
+        rationale: Loading a library selected by generated text can execute code during library initialization.
+        severity_rationale: Variable naming is only a source heuristic; path validation and attacker control are not established.
         fixtures:
-            positive: tests/fixtures/rules/core/c-ai-tool-shell/positive.c
-            negative: tests/fixtures/rules/core/c-ai-tool-shell/negative.c
-            expected_start_line: 2
-            expected_end_line: 2
+            positive: tests/fixtures/rules/core/c-ai-output-dlopen/positive.c
+            negative: tests/fixtures/rules/core/c-ai-output-dlopen/negative.c
+            expected_start_line: 3
+            expected_end_line: 3
     - id: caphe.c.injection.format-string
       message: A printf-family call uses a non-literal format string; review the data source.
       severity: WARNING
@@ -82,26 +85,30 @@ rules:
             negative: tests/fixtures/rules/core/c-system-call/negative.c
             expected_start_line: 4
             expected_end_line: 4
-    - id: caphe.cpp.ai.tool-shell
-      message: A C++ application exposes an AI tool execution entry point; require explicit approval and argument boundaries.
+    - id: caphe.cpp.ai.output-dlopen
+      message: Model-labeled text selects a dynamic library for loading; review for untrusted code execution.
       severity: WARNING
       languages: [cpp]
       paths:
-        exclude: ["*.c"]
+        exclude:
+            - "*.c"
       patterns:
-        - pattern: execute_ai_tool($CMD)
+        - pattern: dlopen($PATH, ...)
+        - metavariable-regex:
+            metavariable: $PATH
+            regex: (?i).*(llm|model|completion|generated|ai[_-]?output|ai[_-]?response|ai[_-]?result|agent[_-]?output|agent[_-]?response).*
       metadata:
         owner: Caphe
         supported_engine: "2.2.0"
         provenance: Original Caphe rule
         license: MIT
-        rationale: A named AI tool entry point can turn model or retrieval data into application actions unless arguments and approval are validated outside the model.
-        severity_rationale: The pattern does not establish missing approval or a side effect.
+        rationale: Loading a library selected by generated text can execute code during library initialization.
+        severity_rationale: Variable naming is only a source heuristic; path validation and attacker control are not established.
         fixtures:
-            positive: tests/fixtures/rules/core/cpp-ai-tool-shell/positive.cpp
-            negative: tests/fixtures/rules/core/cpp-ai-tool-shell/negative.cpp
-            expected_start_line: 2
-            expected_end_line: 2
+            positive: tests/fixtures/rules/core/cpp-ai-output-dlopen/positive.cpp
+            negative: tests/fixtures/rules/core/cpp-ai-output-dlopen/negative.cpp
+            expected_start_line: 3
+            expected_end_line: 3
     - id: caphe.cpp.injection.format-string
       message: A printf-family call uses a non-literal format string; review the data source.
       severity: WARNING
@@ -173,22 +180,71 @@ rules:
             negative: tests/fixtures/rules/core/cpp-system-call/negative.cpp
             expected_start_line: 4
             expected_end_line: 4
-    - id: caphe.csharp.ai.tool-process
-      message: A C# agent exposes a kernel function as a tool; require explicit approval and fixed arguments.
+    - id: caphe.csharp.ai.output-assembly-load
+      message: Model-labeled bytes are loaded as a .NET assembly; review for untrusted code execution.
       severity: WARNING
       languages: [csharp]
       patterns:
-        - pattern: KernelFunctionFactory.CreateFromMethod($METHOD, $NAME)
+        - pattern-either:
+            - pattern: Assembly.Load($OUTPUT)
+            - pattern: Assembly.LoadFrom($OUTPUT)
+        - metavariable-regex:
+            metavariable: $OUTPUT
+            regex: (?i).*(llm|model|completion|generated|ai[_-]?output|ai[_-]?response|ai[_-]?result|agent[_-]?output|agent[_-]?response).*
       metadata:
         owner: Caphe
         supported_engine: "2.2.0"
         provenance: Original Caphe rule
         license: MIT
-        rationale: Kernel functions expose application callbacks to model-selected agent execution, which requires independent argument and approval checks.
-        severity_rationale: The pattern does not establish that the callback has side effects or that approval is absent.
+        rationale: Dynamically loading an assembly selected from model-labeled data can execute untrusted code.
+        severity_rationale: Variable naming is only a source heuristic; artifact provenance and attacker control are not established.
         fixtures:
-            positive: tests/fixtures/rules/core/csharp-ai-tool-process/positive.cs
-            negative: tests/fixtures/rules/core/csharp-ai-tool-process/negative.cs
+            positive: tests/fixtures/rules/core/csharp-ai-output-assembly-load/positive.cs
+            negative: tests/fixtures/rules/core/csharp-ai-output-assembly-load/negative.cs
+            expected_start_line: 4
+            expected_end_line: 4
+    - id: caphe.csharp.ai.output-html-raw
+      message: Model-labeled text is emitted through Html.Raw; apply context-aware HTML encoding.
+      severity: WARNING
+      languages: [csharp]
+      patterns:
+        - pattern: Html.Raw($OUTPUT)
+        - metavariable-regex:
+            metavariable: $OUTPUT
+            regex: (?i).*(llm|model|completion|generated|ai[_-]?output|ai[_-]?response|ai[_-]?result|agent[_-]?output|agent[_-]?response).*
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: Html.Raw bypasses normal Razor HTML encoding for the supplied value.
+        severity_rationale: Variable naming is only a source heuristic; response context and attacker control are not established.
+        fixtures:
+            positive: tests/fixtures/rules/core/csharp-ai-output-html-raw/positive.cs
+            negative: tests/fixtures/rules/core/csharp-ai-output-html-raw/negative.cs
+            expected_start_line: 3
+            expected_end_line: 3
+    - id: caphe.csharp.ai.output-ssrf
+      message: Model-labeled text selects an HTTP request destination; validate destinations to prevent SSRF.
+      severity: WARNING
+      languages: [csharp]
+      patterns:
+        - pattern-either:
+            - pattern: $CLIENT.GetAsync($URL, ...)
+            - pattern: $CLIENT.GetStringAsync($URL, ...)
+        - metavariable-regex:
+            metavariable: $URL
+            regex: (?i).*(llm|model|completion|generated|ai[_-]?output|ai[_-]?response|ai[_-]?result|agent[_-]?output|agent[_-]?response).*
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: Agent- or model-selected URLs can target internal services unless destinations are independently constrained.
+        severity_rationale: Variable naming is only a source heuristic; network reachability and destination validation are not established.
+        fixtures:
+            positive: tests/fixtures/rules/core/csharp-ai-output-ssrf/positive.cs
+            negative: tests/fixtures/rules/core/csharp-ai-output-ssrf/negative.cs
             expected_start_line: 3
             expected_end_line: 3
     - id: caphe.csharp.deserialization.binary-formatter
@@ -287,24 +343,52 @@ rules:
             negative: tests/fixtures/rules/core/csharp-xxe-dtd/negative.cs
             expected_start_line: 6
             expected_end_line: 6
-    - id: caphe.go.ai.tool-shell
-      message: An AI-enabled Go agent exposes tools to the model; require explicit approval and argument boundaries.
+    - id: caphe.go.ai.output-sql
+      message: Model-labeled text is passed as a SQL statement; review for injection and unintended database actions.
       severity: WARNING
       languages: [go]
       patterns:
-        - pattern: llms.GenerateContent($CTX, $MESSAGES, llms.WithTools($TOOLS))
+        - pattern-either:
+            - pattern: $DB.Query($OUTPUT, ...)
+            - pattern: $DB.Exec($OUTPUT, ...)
+        - metavariable-regex:
+            metavariable: $OUTPUT
+            regex: (?i).*(llm|model|completion|generated|ai[_-]?output|ai[_-]?response|ai[_-]?result|agent[_-]?output|agent[_-]?response).*
       metadata:
         owner: Caphe
         supported_engine: "2.2.0"
         provenance: Original Caphe rule
         license: MIT
-        rationale: Model tool declarations can let agent output select an application operation; execution policy must validate tool names and arguments before side effects.
-        severity_rationale: The pattern does not establish that a tool performs a side effect or that user approval is absent.
+        rationale: Passing generated text as the SQL statement bypasses the separation provided by parameterized query values.
+        severity_rationale: Variable naming is only a source heuristic; query semantics and attacker control are not established.
         fixtures:
-            positive: tests/fixtures/rules/core/go-ai-tool-shell/positive.go
-            negative: tests/fixtures/rules/core/go-ai-tool-shell/negative.go
-            expected_start_line: 14
-            expected_end_line: 14
+            positive: tests/fixtures/rules/core/go-ai-output-sql/positive.go
+            negative: tests/fixtures/rules/core/go-ai-output-sql/negative.go
+            expected_start_line: 4
+            expected_end_line: 4
+    - id: caphe.go.ai.output-ssrf
+      message: Model-labeled text selects an HTTP request destination; validate destinations to prevent SSRF.
+      severity: WARNING
+      languages: [go]
+      patterns:
+        - pattern-either:
+            - pattern: http.Get($URL)
+            - pattern: http.Post($URL, ...)
+        - metavariable-regex:
+            metavariable: $URL
+            regex: (?i).*(llm|model|completion|generated|ai[_-]?output|ai[_-]?response|ai[_-]?result|agent[_-]?output|agent[_-]?response).*
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: Agent- or model-selected URLs can target internal services unless destinations are independently constrained.
+        severity_rationale: Variable naming is only a source heuristic; network reachability and destination validation are not established.
+        fixtures:
+            positive: tests/fixtures/rules/core/go-ai-output-ssrf/positive.go
+            negative: tests/fixtures/rules/core/go-ai-output-ssrf/negative.go
+            expected_start_line: 6
+            expected_end_line: 6
     - id: caphe.go.redirect.request-query
       message: A request query value is used directly as an HTTP redirect destination.
       severity: WARNING
@@ -417,22 +501,49 @@ rules:
             negative: tests/fixtures/rules/core/go-tls-verification-disabled/negative.go
             expected_start_line: 5
             expected_end_line: 5
-    - id: caphe.java.ai.tool-process
-      message: A Java agent imports application methods as tools; require explicit approval and fixed process arguments.
+    - id: caphe.java.ai.output-sql
+      message: Model-labeled text is executed as SQL; review for injection and unintended database actions.
       severity: WARNING
       languages: [java]
       patterns:
-        - pattern: ToolSpecifications.toolSpecificationsFrom($OBJECT)
+        - pattern-either:
+            - pattern: $STATEMENT.execute($OUTPUT)
+            - pattern: $STATEMENT.executeQuery($OUTPUT)
+            - pattern: $STATEMENT.executeUpdate($OUTPUT)
+        - metavariable-regex:
+            metavariable: $OUTPUT
+            regex: (?i).*(llm|model|completion|generated|ai[_-]?output|ai[_-]?response|ai[_-]?result|agent[_-]?output|agent[_-]?response).*
       metadata:
         owner: Caphe
         supported_engine: "2.2.0"
         provenance: Original Caphe rule
         license: MIT
-        rationale: Exposing application methods as agent tools allows model-selected calls to cross an authorization boundary unless each tool validates arguments and approval.
-        severity_rationale: The pattern does not establish that the object has side effects or that approval is absent.
+        rationale: Statement execution treats its argument as SQL syntax rather than a bound parameter.
+        severity_rationale: Variable naming is only a source heuristic; query semantics and attacker control are not established.
         fixtures:
-            positive: tests/fixtures/rules/core/java-ai-tool-process/positive.java
-            negative: tests/fixtures/rules/core/java-ai-tool-process/negative.java
+            positive: tests/fixtures/rules/core/java-ai-output-sql/positive.java
+            negative: tests/fixtures/rules/core/java-ai-output-sql/negative.java
+            expected_start_line: 3
+            expected_end_line: 3
+    - id: caphe.java.ai.output-ssrf
+      message: Model-labeled text selects an HTTP request destination; validate destinations to prevent SSRF.
+      severity: WARNING
+      languages: [java]
+      patterns:
+        - pattern: URI.create($URL)
+        - metavariable-regex:
+            metavariable: $URL
+            regex: (?i).*(llm|model|completion|generated|ai[_-]?output|ai[_-]?response|ai[_-]?result|agent[_-]?output|agent[_-]?response).*
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: A URI constructed from agent- or model-selected text may later be used to reach internal services.
+        severity_rationale: Variable naming is only a source heuristic; URI use, network reachability, and validation are not established.
+        fixtures:
+            positive: tests/fixtures/rules/core/java-ai-output-ssrf/positive.java
+            negative: tests/fixtures/rules/core/java-ai-output-ssrf/negative.java
             expected_start_line: 3
             expected_end_line: 3
     - id: caphe.java.injection.command-exec
@@ -608,22 +719,67 @@ rules:
             negative: tests/fixtures/rules/core/java-xxe-configuration/negative.java
             expected_start_line: 6
             expected_end_line: 6
-    - id: caphe.javascript.ai.tool-dynamic-code
-      message: A JavaScript agent registers a dynamic tool; restrict model output and require approval.
+    - id: caphe.javascript.ai.output-function
+      message: Model-labeled text is compiled as JavaScript; review whether generated content can execute code.
       severity: WARNING
       languages: [javascript]
       patterns:
-        - pattern: 'new DynamicTool({ name: $NAME, func: $FUNC })'
+        - pattern: new Function($OUTPUT)
+        - metavariable-regex:
+            metavariable: $OUTPUT
+            regex: (?i).*(llm|model|completion|generated|ai[_-]?output|ai[_-]?response|ai[_-]?result|agent[_-]?output|agent[_-]?response).*
       metadata:
         owner: Caphe
         supported_engine: "2.2.0"
         provenance: Original Caphe rule
         license: MIT
-        rationale: Dynamic tool registration exposes an application callback to model-selected agent execution, where prompt or retrieval data must not become an implicit authorization boundary.
-        severity_rationale: The pattern does not establish that the callback performs a side effect or that approval is absent.
+        rationale: Function compiles text as executable JavaScript, and model output is not a trusted code source.
+        severity_rationale: Variable naming is only a source heuristic; dataflow and attacker control are not established.
         fixtures:
-            positive: tests/fixtures/rules/core/javascript-ai-tool-dynamic-code/positive.js
-            negative: tests/fixtures/rules/core/javascript-ai-tool-dynamic-code/negative.js
+            positive: tests/fixtures/rules/core/javascript-ai-output-function/positive.js
+            negative: tests/fixtures/rules/core/javascript-ai-output-function/negative.js
+            expected_start_line: 2
+            expected_end_line: 2
+    - id: caphe.javascript.ai.output-innerhtml
+      message: Model-labeled text is assigned to innerHTML; render as text or apply context-appropriate sanitization.
+      severity: WARNING
+      languages: [javascript]
+      patterns:
+        - pattern: $ELEMENT.innerHTML = $OUTPUT
+        - metavariable-regex:
+            metavariable: $OUTPUT
+            regex: (?i).*(llm|model|completion|generated|ai[_-]?output|ai[_-]?response|ai[_-]?result|agent[_-]?output|agent[_-]?response).*
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: Assigning model-controlled HTML to a browser parsing sink can create cross-site scripting.
+        severity_rationale: Variable naming is only a source heuristic; browser reachability and attacker control are not established.
+        fixtures:
+            positive: tests/fixtures/rules/core/javascript-ai-output-innerhtml/positive.js
+            negative: tests/fixtures/rules/core/javascript-ai-output-innerhtml/negative.js
+            expected_start_line: 2
+            expected_end_line: 2
+    - id: caphe.javascript.ai.output-ssrf
+      message: Model-labeled text selects an HTTP request destination; validate destinations to prevent SSRF.
+      severity: WARNING
+      languages: [javascript]
+      patterns:
+        - pattern: fetch($URL, ...)
+        - metavariable-regex:
+            metavariable: $URL
+            regex: (?i).*(llm|model|completion|generated|ai[_-]?output|ai[_-]?response|ai[_-]?result|agent[_-]?output|agent[_-]?response).*
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: Agent- or model-selected URLs can target internal services unless destinations are independently constrained.
+        severity_rationale: Variable naming is only a source heuristic; network reachability and destination validation are not established.
+        fixtures:
+            positive: tests/fixtures/rules/core/javascript-ai-output-ssrf/positive.js
+            negative: tests/fixtures/rules/core/javascript-ai-output-ssrf/negative.js
             expected_start_line: 2
             expected_end_line: 2
     - id: caphe.javascript.injection.child-process-exec
@@ -767,22 +923,25 @@ rules:
             negative: tests/fixtures/rules/core/javascript-tls-verification-disabled/negative.js
             expected_start_line: 1
             expected_end_line: 1
-    - id: caphe.kotlin.ai.tool-process
-      message: A Kotlin agent is built with application tools; require explicit approval and fixed tool arguments.
+    - id: caphe.kotlin.ai.output-script-eval
+      message: Model-labeled text is evaluated as a script; review whether generated content can execute code.
       severity: WARNING
       languages: [kotlin]
       patterns:
-        - pattern: AiServices.builder($TYPE).tools($TOOLS).build()
+        - pattern: $ENGINE.eval($OUTPUT)
+        - metavariable-regex:
+            metavariable: $OUTPUT
+            regex: (?i).*(llm|model|completion|generated|ai[_-]?output|ai[_-]?response|ai[_-]?result|agent[_-]?output|agent[_-]?response).*
       metadata:
         owner: Caphe
         supported_engine: "2.2.0"
         provenance: Original Caphe rule
         license: MIT
-        rationale: Agent service tool declarations let model output select application callbacks; callback arguments and approval need independent policy checks.
-        severity_rationale: The pattern does not establish side effects or missing approval.
+        rationale: Script-engine evaluation interprets text as code, while model output may contain attacker-influenced instructions.
+        severity_rationale: Variable naming is only a source heuristic; dataflow and attacker control are not established.
         fixtures:
-            positive: tests/fixtures/rules/core/kotlin-ai-tool-process/positive.kt
-            negative: tests/fixtures/rules/core/kotlin-ai-tool-process/negative.kt
+            positive: tests/fixtures/rules/core/kotlin-ai-output-script-eval/positive.kt
+            negative: tests/fixtures/rules/core/kotlin-ai-output-script-eval/negative.kt
             expected_start_line: 2
             expected_end_line: 2
     - id: caphe.kotlin.injection.command-exec
@@ -871,24 +1030,53 @@ rules:
             negative: tests/fixtures/rules/core/kotlin-xml-secure-processing-disabled/negative.kt
             expected_start_line: 6
             expected_end_line: 6
-    - id: caphe.php.ai.tool-shell
-      message: A PHP application sends tool declarations to an OpenAI-style response API; require approval and bounded arguments.
+    - id: caphe.php.ai.output-html
+      message: Model-labeled text is emitted directly into a response; apply context-aware HTML encoding.
       severity: WARNING
       languages: [php]
       patterns:
-        - pattern: $CLIENT->responses()->create($REQUEST)
+        - pattern: echo $OUTPUT;
+        - pattern-not: echo htmlspecialchars(...);
+        - metavariable-regex:
+            metavariable: $OUTPUT
+            regex: (?i).*(llm|model|completion|generated|ai[_-]?output|ai[_-]?response|ai[_-]?result|agent[_-]?output|agent[_-]?response).*
       metadata:
         owner: Caphe
         supported_engine: "2.2.0"
         provenance: Original Caphe rule
         license: MIT
-        rationale: Tool declarations let model output select application operations; arguments and approval need server-side policy independent of the model.
-        severity_rationale: The pattern does not establish tool side effects or missing approval.
+        rationale: Direct response output may be interpreted as HTML or script by a browser.
+        severity_rationale: Variable naming is only a source heuristic; response context and attacker control are not established.
         fixtures:
-            positive: tests/fixtures/rules/core/php-ai-tool-shell/positive.php
-            negative: tests/fixtures/rules/core/php-ai-tool-shell/negative.php
-            expected_start_line: 2
-            expected_end_line: 2
+            positive: tests/fixtures/rules/core/php-ai-output-html/positive.php
+            negative: tests/fixtures/rules/core/php-ai-output-html/negative.php
+            expected_start_line: 3
+            expected_end_line: 3
+    - id: caphe.php.ai.output-include
+      message: Model-labeled text is used as an include path; review for local file inclusion and code execution.
+      severity: WARNING
+      languages: [php]
+      patterns:
+        - pattern-either:
+            - pattern: include($PATH)
+            - pattern: require($PATH)
+            - pattern: include_once($PATH)
+            - pattern: require_once($PATH)
+        - metavariable-regex:
+            metavariable: $PATH
+            regex: (?i).*(llm|model|completion|generated|ai[_-]?output|ai[_-]?response|ai[_-]?result|agent[_-]?output|agent[_-]?response).*
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: PHP include operations interpret the selected file as code.
+        severity_rationale: Variable naming is only a source heuristic; path validation and attacker control are not established.
+        fixtures:
+            positive: tests/fixtures/rules/core/php-ai-output-include/positive.php
+            negative: tests/fixtures/rules/core/php-ai-output-include/negative.php
+            expected_start_line: 3
+            expected_end_line: 3
     - id: caphe.php.injection.eval
       message: Eval executes a PHP expression; review the data source.
       severity: WARNING
@@ -1039,22 +1227,164 @@ rules:
             negative: tests/fixtures/rules/core/php-unserialize/negative.php
             expected_start_line: 3
             expected_end_line: 3
-    - id: caphe.python.ai.tool-shell
-      message: A Python agent exposes tools with LangChain-style agent execution; require approval and bounded arguments.
+    - id: caphe.python.ai.agent-python-repl
+      message: An agent is given a Python REPL tool; review its permissions, isolation, and human approval controls.
       severity: WARNING
       languages: [python]
       patterns:
-        - pattern: AgentExecutor.from_agent_and_tools(...)
+        - pattern-either:
+            - pattern: PythonREPLTool(...)
+            - pattern: create_python_agent(..., allow_dangerous_code=True, ...)
       metadata:
         owner: Caphe
         supported_engine: "2.2.0"
         provenance: Original Caphe rule
         license: MIT
-        rationale: Agent executors can dispatch model-selected tools, so tool boundaries and authorization must be enforced outside the model.
-        severity_rationale: The pattern does not prove that a tool performs a side effect or that approval is absent.
+        rationale: A Python REPL grants an agent open-ended code execution rather than a narrowly scoped tool capability.
+        severity_rationale: The pattern does not show reachability, sandbox strength, or approval requirements.
         fixtures:
-            positive: tests/fixtures/rules/core/python-ai-tool-shell/positive.py
-            negative: tests/fixtures/rules/core/python-ai-tool-shell/negative.py
+            positive: tests/fixtures/rules/core/python-ai-agent-repl/positive.py
+            negative: tests/fixtures/rules/core/python-ai-agent-repl/negative.py
+            expected_start_line: 2
+            expected_end_line: 2
+    - id: caphe.python.ai.langchain-secrets-from-env
+      message: LangChain deserialization is allowed to resolve secrets from the environment; review the data trust boundary.
+      severity: WARNING
+      languages: [python]
+      patterns:
+        - pattern: loads($DATA, ..., secrets_from_env=True, ...)
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: LangChain serialization injection can turn attacker-controlled serialized secret references into environment values.
+        severity_rationale: The pattern does not establish the LangChain version or whether serialized input is untrusted.
+        fixtures:
+            positive: tests/fixtures/rules/core/python-ai-langchain-secrets/positive.py
+            negative: tests/fixtures/rules/core/python-ai-langchain-secrets/negative.py
+            expected_start_line: 2
+            expected_end_line: 2
+    - id: caphe.python.ai.langgraph-checkpoint-serializer
+      message: LangGraph's JsonPlusSerializer is in use; verify a patched checkpoint package and trusted checkpoint inputs.
+      severity: INFO
+      languages: [python]
+      patterns:
+        - pattern: JsonPlusSerializer(...)
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: Older LangGraph checkpoint releases could execute code while deserializing crafted JSON-mode checkpoint payloads.
+        severity_rationale: This is a package-use indicator; version scanning and checkpoint input provenance determine exposure.
+        fixtures:
+            positive: tests/fixtures/rules/core/python-ai-langgraph-checkpoint/positive.py
+            negative: tests/fixtures/rules/core/python-ai-langgraph-checkpoint/negative.py
+            expected_start_line: 2
+            expected_end_line: 2
+    - id: caphe.python.ai.model-pickle-load
+      message: A model checkpoint is loaded with pickle deserialization enabled; review its provenance.
+      severity: WARNING
+      languages: [python]
+      patterns:
+        - pattern: torch.load($PATH, ..., weights_only=False, ...)
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: A checkpoint loaded through pickle can execute attacker-controlled reconstruction code.
+        severity_rationale: The pattern does not establish whether the checkpoint is trusted or attacker-controlled.
+        fixtures:
+            positive: tests/fixtures/rules/core/python-ai-model-pickle-load/positive.py
+            negative: tests/fixtures/rules/core/python-ai-model-pickle-load/negative.py
+            expected_start_line: 2
+            expected_end_line: 2
+    - id: caphe.python.ai.model-remote-code
+      message: A pretrained model enables remote custom code; verify the repository and pin its provenance.
+      severity: WARNING
+      languages: [python]
+      patterns:
+        - pattern: $MODEL.from_pretrained(..., trust_remote_code=True, ...)
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: Enabling remote model code allows repository-provided Python code to execute during model loading.
+        severity_rationale: The pattern does not establish which repository or revision is loaded.
+        fixtures:
+            positive: tests/fixtures/rules/core/python-ai-model-remote-code/positive.py
+            negative: tests/fixtures/rules/core/python-ai-model-remote-code/negative.py
+            expected_start_line: 2
+            expected_end_line: 2
+    - id: caphe.python.ai.output-exec
+      message: Model-labeled text reaches exec; review whether generated content can execute code.
+      severity: WARNING
+      languages: [python]
+      patterns:
+        - pattern: exec($OUTPUT)
+        - metavariable-regex:
+            metavariable: $OUTPUT
+            regex: (?i).*(llm|model|completion|generated|ai[_-]?output|ai[_-]?response|ai[_-]?result|agent[_-]?output|agent[_-]?response).*
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: Model output can be steered by user or retrieved content and must not be treated as executable code.
+        severity_rationale: Variable naming is only a source heuristic; dataflow and attacker control are not established.
+        fixtures:
+            positive: tests/fixtures/rules/core/python-ai-output-exec/positive.py
+            negative: tests/fixtures/rules/core/python-ai-output-exec/negative.py
+            expected_start_line: 2
+            expected_end_line: 2
+    - id: caphe.python.ai.output-html-trust
+      message: Model-labeled text is marked safe for HTML rendering; use context-aware output encoding.
+      severity: WARNING
+      languages: [python]
+      patterns:
+        - pattern-either:
+            - pattern: mark_safe($OUTPUT)
+            - pattern: Markup($OUTPUT)
+        - metavariable-regex:
+            metavariable: $OUTPUT
+            regex: (?i).*(llm|model|completion|generated|ai[_-]?output|ai[_-]?response|ai[_-]?result|agent[_-]?output|agent[_-]?response).*
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: These APIs mark a string as trusted HTML and can disable normal template escaping.
+        severity_rationale: Variable naming is only a source heuristic; render context and attacker control are not established.
+        fixtures:
+            positive: tests/fixtures/rules/core/python-ai-output-html-trust/positive.py
+            negative: tests/fixtures/rules/core/python-ai-output-html-trust/negative.py
+            expected_start_line: 2
+            expected_end_line: 2
+    - id: caphe.python.ai.output-ssrf
+      message: Model-labeled text selects an HTTP request destination; validate destinations to prevent SSRF.
+      severity: WARNING
+      languages: [python]
+      patterns:
+        - pattern-either:
+            - pattern: requests.get($URL, ...)
+            - pattern: requests.post($URL, ...)
+            - pattern: httpx.get($URL, ...)
+        - metavariable-regex:
+            metavariable: $URL
+            regex: (?i).*(llm|model|completion|generated|ai[_-]?output|ai[_-]?response|ai[_-]?result|agent[_-]?output|agent[_-]?response).*
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: Agent- or model-selected URLs can target internal services unless destinations are independently constrained.
+        severity_rationale: Variable naming is only a source heuristic; network reachability and destination validation are not established.
+        fixtures:
+            positive: tests/fixtures/rules/core/python-ai-output-ssrf/positive.py
+            negative: tests/fixtures/rules/core/python-ai-output-ssrf/negative.py
             expected_start_line: 2
             expected_end_line: 2
     - id: caphe.python.injection.eval
@@ -1222,22 +1552,48 @@ rules:
             negative: tests/fixtures/rules/core/python-unverified-ssl-context/negative.py
             expected_start_line: 6
             expected_end_line: 6
-    - id: caphe.ruby.ai.tool-shell
-      message: A Ruby application sends tool declarations to an OpenAI-style chat API; require approval and bounded arguments.
+    - id: caphe.ruby.ai.output-html-safe
+      message: Model-labeled text is marked HTML-safe; apply context-aware output encoding.
       severity: WARNING
       languages: [ruby]
       patterns:
-        - pattern: '$CLIENT.chat(parameters: $PARAMETERS)'
+        - pattern: $OUTPUT.html_safe
+        - metavariable-regex:
+            metavariable: $OUTPUT
+            regex: (?i).*(llm|model|completion|generated|ai[_-]?output|ai[_-]?response|ai[_-]?result|agent[_-]?output|agent[_-]?response).*
       metadata:
         owner: Caphe
         supported_engine: "2.2.0"
         provenance: Original Caphe rule
         license: MIT
-        rationale: Tool declarations let model output select application operations; arguments and approval need server-side policy independent of the model.
-        severity_rationale: The pattern does not establish tool side effects or missing approval.
+        rationale: html_safe suppresses Rails' normal escaping for the marked string.
+        severity_rationale: Variable naming is only a source heuristic; response context and attacker control are not established.
         fixtures:
-            positive: tests/fixtures/rules/core/ruby-ai-tool-shell/positive.rb
-            negative: tests/fixtures/rules/core/ruby-ai-tool-shell/negative.rb
+            positive: tests/fixtures/rules/core/ruby-ai-output-html-safe/positive.rb
+            negative: tests/fixtures/rules/core/ruby-ai-output-html-safe/negative.rb
+            expected_start_line: 2
+            expected_end_line: 2
+    - id: caphe.ruby.ai.output-load
+      message: Model-labeled text selects a Ruby file for evaluation; review for untrusted code execution.
+      severity: WARNING
+      languages: [ruby]
+      patterns:
+        - pattern-either:
+            - pattern: load($PATH)
+            - pattern: require($PATH)
+        - metavariable-regex:
+            metavariable: $PATH
+            regex: (?i).*(llm|model|completion|generated|ai[_-]?output|ai[_-]?response|ai[_-]?result|agent[_-]?output|agent[_-]?response).*
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: Ruby loads and evaluates code from the selected file.
+        severity_rationale: Variable naming is only a source heuristic; path validation and attacker control are not established.
+        fixtures:
+            positive: tests/fixtures/rules/core/ruby-ai-output-load/positive.rb
+            negative: tests/fixtures/rules/core/ruby-ai-output-load/negative.rb
             expected_start_line: 2
             expected_end_line: 2
     - id: caphe.ruby.injection.eval
@@ -1314,22 +1670,49 @@ rules:
             negative: tests/fixtures/rules/core/ruby-system-call/negative.rb
             expected_start_line: 2
             expected_end_line: 2
-    - id: caphe.rust.ai.tool-process
-      message: A Rust agent sends a prompt to a tool-capable model; require explicit approval and fixed arguments.
+    - id: caphe.rust.ai.output-file-path
+      message: Model-labeled text is used as a filesystem path; review for traversal and access outside the intended workspace.
       severity: WARNING
       languages: [rust]
       patterns:
-        - pattern: $AGENT.prompt($PROMPT).await
+        - pattern-either:
+            - pattern: std::fs::read($PATH)
+            - pattern: std::fs::read_to_string($PATH)
+            - pattern: File::open($PATH)
+        - metavariable-regex:
+            metavariable: $PATH
+            regex: (?i).*(llm|model|completion|generated|ai[_-]?output|ai[_-]?response|ai[_-]?result|agent[_-]?output|agent[_-]?response).*
       metadata:
         owner: Caphe
         supported_engine: "2.2.0"
         provenance: Original Caphe rule
         license: MIT
-        rationale: Agent prompts can drive model-selected tools, so callback arguments and approval need independent policy checks.
-        severity_rationale: The pattern does not establish tool side effects or missing approval.
+        rationale: Model-generated paths are data and need containment checks before filesystem access.
+        severity_rationale: Variable naming is only a source heuristic; path validation and attacker control are not established.
         fixtures:
-            positive: tests/fixtures/rules/core/rust-ai-tool-process/positive.rs
-            negative: tests/fixtures/rules/core/rust-ai-tool-process/negative.rs
+            positive: tests/fixtures/rules/core/rust-ai-output-file-path/positive.rs
+            negative: tests/fixtures/rules/core/rust-ai-output-file-path/negative.rs
+            expected_start_line: 2
+            expected_end_line: 2
+    - id: caphe.rust.ai.output-ssrf
+      message: Model-labeled text selects an HTTP request destination; validate destinations to prevent SSRF.
+      severity: WARNING
+      languages: [rust]
+      patterns:
+        - pattern: reqwest::get($URL)
+        - metavariable-regex:
+            metavariable: $URL
+            regex: (?i).*(llm|model|completion|generated|ai[_-]?output|ai[_-]?response|ai[_-]?result|agent[_-]?output|agent[_-]?response).*
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: Agent- or model-selected URLs can target internal services unless destinations are independently constrained.
+        severity_rationale: Variable naming is only a source heuristic; network reachability and destination validation are not established.
+        fixtures:
+            positive: tests/fixtures/rules/core/rust-ai-output-ssrf/positive.rs
+            negative: tests/fixtures/rules/core/rust-ai-output-ssrf/negative.rs
             expected_start_line: 2
             expected_end_line: 2
     - id: caphe.rust.tls.cert-verification-disabled
@@ -1394,22 +1777,28 @@ rules:
             negative: tests/fixtures/rules/core/rust-world-writable-permissions/negative.rs
             expected_start_line: 5
             expected_end_line: 5
-    - id: caphe.scala.ai.tool-process
-      message: A Scala agent calls a chat language model; require explicit tool approval and fixed arguments.
+    - id: caphe.scala.ai.output-sql
+      message: Model-labeled text is executed as SQL; review for injection and unintended database actions.
       severity: WARNING
       languages: [scala]
       patterns:
-        - pattern: $MODEL.generate($PROMPT)
+        - pattern-either:
+            - pattern: $STATEMENT.execute($OUTPUT)
+            - pattern: $STATEMENT.executeQuery($OUTPUT)
+            - pattern: $STATEMENT.executeUpdate($OUTPUT)
+        - metavariable-regex:
+            metavariable: $OUTPUT
+            regex: (?i).*(llm|model|completion|generated|ai[_-]?output|ai[_-]?response|ai[_-]?result|agent[_-]?output|agent[_-]?response).*
       metadata:
         owner: Caphe
         supported_engine: "2.2.0"
         provenance: Original Caphe rule
         license: MIT
-        rationale: Model output can become tool input unless application policy validates names and arguments independently.
-        severity_rationale: The pattern does not establish tool side effects or missing approval.
+        rationale: Statement execution treats its argument as SQL syntax rather than a bound parameter.
+        severity_rationale: Variable naming is only a source heuristic; query semantics and attacker control are not established.
         fixtures:
-            positive: tests/fixtures/rules/core/scala-ai-tool-process/positive.scala
-            negative: tests/fixtures/rules/core/scala-ai-tool-process/negative.scala
+            positive: tests/fixtures/rules/core/scala-ai-output-sql/positive.scala
+            negative: tests/fixtures/rules/core/scala-ai-output-sql/negative.scala
             expected_start_line: 3
             expected_end_line: 3
     - id: caphe.scala.injection.command-exec
@@ -1480,24 +1869,27 @@ rules:
             negative: tests/fixtures/rules/core/scala-xml-secure-processing-disabled/negative.scala
             expected_start_line: 6
             expected_end_line: 6
-    - id: caphe.solidity.ai.delegatecall
-      message: An AI-controlled contract may delegate arbitrary execution; restrict targets and caller policy.
-      severity: ERROR
+    - id: caphe.solidity.ai.output-delegatecall
+      message: Model-labeled bytes control a delegatecall; review oracle authentication and target constraints.
+      severity: WARNING
       languages: [solidity]
       patterns:
         - pattern: $TARGET.delegatecall($DATA)
+        - metavariable-regex:
+            metavariable: $DATA
+            regex: (?i).*(llm|model|completion|generated|ai[_-]?output|ai[_-]?response|ai[_-]?result|agent[_-]?output|agent[_-]?response).*
       metadata:
         owner: Caphe
         supported_engine: "2.2.0"
         provenance: Original Caphe rule
         license: MIT
-        rationale: Delegatecall executes target code in the caller's storage and authorization context, so model-derived targets or calldata can expand an agent's blockchain privileges.
-        severity_rationale: The pattern establishes a high-risk privileged execution primitive, but does not prove model control or that it is used by an AI agent.
+        rationale: Delegatecall executes code in the caller's storage context, so externally generated call data needs a trusted, constrained origin.
+        severity_rationale: Variable naming is only a source heuristic; oracle authentication and authorization are not established.
         fixtures:
-            positive: tests/fixtures/rules/core/solidity-ai-tool-delegatecall/positive.sol
-            negative: tests/fixtures/rules/core/solidity-ai-tool-delegatecall/negative.sol
-            expected_start_line: 5
-            expected_end_line: 5
+            positive: tests/fixtures/rules/core/solidity-ai-output-delegatecall/positive.sol
+            negative: tests/fixtures/rules/core/solidity-ai-output-delegatecall/negative.sol
+            expected_start_line: 4
+            expected_end_line: 4
     - id: caphe.solidity.auth.tx-origin
       message: Authorization is based on tx.origin, which is the external account rather than the immediate caller.
       severity: WARNING
@@ -1518,22 +1910,25 @@ rules:
             negative: tests/fixtures/rules/core/solidity-tx-origin/negative.sol
             expected_start_line: 8
             expected_end_line: 8
-    - id: caphe.typescript.ai.tool-dynamic-code
-      message: A TypeScript agent registers a structured dynamic tool; restrict model output and require approval.
+    - id: caphe.typescript.ai.output-html-bypass
+      message: Model-labeled text bypasses Angular HTML sanitization; review the rendered content.
       severity: WARNING
       languages: [typescript]
       patterns:
-        - pattern: 'new DynamicStructuredTool({ name: $NAME, schema: $SCHEMA, func: $FUNC })'
+        - pattern: $SANITIZER.bypassSecurityTrustHtml($OUTPUT)
+        - metavariable-regex:
+            metavariable: $OUTPUT
+            regex: (?i).*(llm|model|completion|generated|ai[_-]?output|ai[_-]?response|ai[_-]?result|agent[_-]?output|agent[_-]?response).*
       metadata:
         owner: Caphe
         supported_engine: "2.2.0"
         provenance: Original Caphe rule
         license: MIT
-        rationale: Structured dynamic tools expose application callbacks to model-selected agent execution, where prompt or retrieval data must not become authorization.
-        severity_rationale: The pattern does not establish that the callback performs a side effect or that approval is absent.
+        rationale: Trust-bypass APIs remove Angular's normal HTML sanitization from model-labeled content.
+        severity_rationale: Variable naming is only a source heuristic; dataflow and attacker control are not established.
         fixtures:
-            positive: tests/fixtures/rules/core/typescript-ai-tool-dynamic-code/positive.ts
-            negative: tests/fixtures/rules/core/typescript-ai-tool-dynamic-code/negative.ts
+            positive: tests/fixtures/rules/core/typescript-ai-output-html-bypass/positive.ts
+            negative: tests/fixtures/rules/core/typescript-ai-output-html-bypass/negative.ts
             expected_start_line: 2
             expected_end_line: 2
     - id: caphe.typescript.xss.angular-query-trust-html

@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: MIT
+rules:
+  - id: caphe.solidity.ai.output-delegatecall
+    message: Model-labeled bytes control a delegatecall; review oracle authentication and target constraints.
+    severity: WARNING
+    languages: [solidity]
+    patterns:
+      - pattern: $TARGET.delegatecall($DATA)
+      - metavariable-regex:
+          metavariable: $DATA
+          regex: (?i).*(llm|model|completion|generated|ai[_-]?output|ai[_-]?response|ai[_-]?result|agent[_-]?output|agent[_-]?response).*
+    metadata:
+      owner: Caphe
+      supported_engine: "2.2.0"
+      provenance: Original Caphe rule
+      license: MIT
+      rationale: Delegatecall executes code in the caller's storage context, so externally generated call data needs a trusted, constrained origin.
+      severity_rationale: Variable naming is only a source heuristic; oracle authentication and authorization are not established.
+      fixtures:
+        positive: tests/fixtures/rules/core/solidity-ai-output-delegatecall/positive.sol
+        negative: tests/fixtures/rules/core/solidity-ai-output-delegatecall/negative.sol
+        expected_start_line: 4
+        expected_end_line: 4

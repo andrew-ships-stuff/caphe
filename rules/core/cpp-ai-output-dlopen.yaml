@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: MIT
+rules:
+  - id: caphe.cpp.ai.output-dlopen
+    message: Model-labeled text selects a dynamic library for loading; review for untrusted code execution.
+    severity: WARNING
+    languages: [cpp]
+    paths:
+      exclude:
+        - "*.c"
+    patterns:
+      - pattern: dlopen($PATH, ...)
+      - metavariable-regex:
+          metavariable: $PATH
+          regex: (?i).*(llm|model|completion|generated|ai[_-]?output|ai[_-]?response|ai[_-]?result|agent[_-]?output|agent[_-]?response).*
+    metadata:
+      owner: Caphe
+      supported_engine: "2.2.0"
+      provenance: Original Caphe rule
+      license: MIT
+      rationale: Loading a library selected by generated text can execute code during library initialization.
+      severity_rationale: Variable naming is only a source heuristic; path validation and attacker control are not established.
+      fixtures:
+        positive: tests/fixtures/rules/core/cpp-ai-output-dlopen/positive.cpp
+        negative: tests/fixtures/rules/core/cpp-ai-output-dlopen/negative.cpp
+        expected_start_line: 3
+        expected_end_line: 3

@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: MIT
+rules:
+  - id: caphe.python.ai.agent-python-repl
+    message: An agent is given a Python REPL tool; review its permissions, isolation, and human approval controls.
+    severity: WARNING
+    languages: [python]
+    patterns:
+      - pattern-either:
+          - pattern: PythonREPLTool(...)
+          - pattern: create_python_agent(..., allow_dangerous_code=True, ...)
+    metadata:
+      owner: Caphe
+      supported_engine: "2.2.0"
+      provenance: Original Caphe rule
+      license: MIT
+      rationale: A Python REPL grants an agent open-ended code execution rather than a narrowly scoped tool capability.
+      severity_rationale: The pattern does not show reachability, sandbox strength, or approval requirements.
+      fixtures:
+        positive: tests/fixtures/rules/core/python-ai-agent-repl/positive.py
+        negative: tests/fixtures/rules/core/python-ai-agent-repl/negative.py
+        expected_start_line: 2
+        expected_end_line: 2

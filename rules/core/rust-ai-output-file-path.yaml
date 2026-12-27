@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: MIT
+rules:
+  - id: caphe.rust.ai.output-file-path
+    message: Model-labeled text is used as a filesystem path; review for traversal and access outside the intended workspace.
+    severity: WARNING
+    languages: [rust]
+    patterns:
+      - pattern-either:
+          - pattern: std::fs::read($PATH)
+          - pattern: std::fs::read_to_string($PATH)
+          - pattern: File::open($PATH)
+      - metavariable-regex:
+          metavariable: $PATH
+          regex: (?i).*(llm|model|completion|generated|ai[_-]?output|ai[_-]?response|ai[_-]?result|agent[_-]?output|agent[_-]?response).*
+    metadata:
+      owner: Caphe
+      supported_engine: "2.2.0"
+      provenance: Original Caphe rule
+      license: MIT
+      rationale: Model-generated paths are data and need containment checks before filesystem access.
+      severity_rationale: Variable naming is only a source heuristic; path validation and attacker control are not established.
+      fixtures:
+        positive: tests/fixtures/rules/core/rust-ai-output-file-path/positive.rs
+        negative: tests/fixtures/rules/core/rust-ai-output-file-path/negative.rs
+        expected_start_line: 2
+        expected_end_line: 2

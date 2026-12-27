@@ -1,0 +1,25 @@
+# SPDX-License-Identifier: MIT
+rules:
+  - id: caphe.python.ai.output-html-trust
+    message: Model-labeled text is marked safe for HTML rendering; use context-aware output encoding.
+    severity: WARNING
+    languages: [python]
+    patterns:
+      - pattern-either:
+          - pattern: mark_safe($OUTPUT)
+          - pattern: Markup($OUTPUT)
+      - metavariable-regex:
+          metavariable: $OUTPUT
+          regex: (?i).*(llm|model|completion|generated|ai[_-]?output|ai[_-]?response|ai[_-]?result|agent[_-]?output|agent[_-]?response).*
+    metadata:
+      owner: Caphe
+      supported_engine: "2.2.0"
+      provenance: Original Caphe rule
+      license: MIT
+      rationale: These APIs mark a string as trusted HTML and can disable normal template escaping.
+      severity_rationale: Variable naming is only a source heuristic; render context and attacker control are not established.
+      fixtures:
+        positive: tests/fixtures/rules/core/python-ai-output-html-trust/positive.py
+        negative: tests/fixtures/rules/core/python-ai-output-html-trust/negative.py
+        expected_start_line: 2
+        expected_end_line: 2
