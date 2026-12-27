@@ -15,7 +15,7 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-const version = "1.0.0"
+const version = "1.1.0"
 const engineVersion = "2.2.0"
 
 type sourceRule struct {

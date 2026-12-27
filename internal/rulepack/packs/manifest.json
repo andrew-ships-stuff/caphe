@@ -3,49 +3,49 @@
   "packs": [
     {
       "name": "core",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "digest": "sha256:5dcbac210e10ed9476125e686f0fef886edc4d66d3fed1ed8ec6d90efd0cdff5",
       "ruleCount": 11,
       "engineVersion": "2.2.0"
     },
     {
       "name": "experimental",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "digest": "sha256:df40251a895321da34aac6dbe34d7d3c189873ce9b05d0abd54544b1c24e26ab",
       "ruleCount": 1,
       "engineVersion": "2.2.0"
     },
     {
       "name": "go",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "digest": "sha256:3a8b41818da0d282313953e407caefbf47de0050bd1ce6b2a4a7dfb2585cbbc0",
       "ruleCount": 3,
       "engineVersion": "2.2.0"
     },
     {
       "name": "infrastructure",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "digest": "sha256:2aa009c1f8062ce8305be2c4941e43caecf0cdc663eea3034c36d55ce090209c",
       "ruleCount": 2,
       "engineVersion": "2.2.0"
     },
     {
       "name": "javascript",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "digest": "sha256:90bf6f3820d5db9c99afe120efc810afa6fc242c5a18743a22ed89fa606782a3",
       "ruleCount": 3,
       "engineVersion": "2.2.0"
     },
     {
       "name": "python",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "digest": "sha256:7c15fbb49f1dc298a3a1072e405ff122fe3075c9e7e8769a7285d89e87852791",
       "ruleCount": 4,
       "engineVersion": "2.2.0"
     },
     {
       "name": "typescript",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "digest": "sha256:ed276695724c48133f70aa0ed1cbebe5c81dd80a36b1319dcedcbf6c99bfd9cd",
       "ruleCount": 1,
       "engineVersion": "2.2.0"
