@@ -132,7 +132,11 @@ func TestRealRuleFixtures(t *testing.T) {
 			target := filepath.Join("..", "..", "tests", "fixtures", "rules", group)
 			scan := runScan(t, bin, packPath, target)
 			if len(scan.Paths.Scanned) != pack.RuleCount*2 || len(scan.Results) != pack.RuleCount {
-				t.Fatalf("expected %d scanned files and %d findings; got %d and %d", pack.RuleCount*2, pack.RuleCount, len(scan.Paths.Scanned), len(scan.Results))
+				findings := make([]string, 0, len(scan.Results))
+				for _, result := range scan.Results {
+					findings = append(findings, result.CheckID+":"+filepath.Base(result.Path))
+				}
+				t.Fatalf("expected %d scanned files and %d findings; got %d and %d: %v", pack.RuleCount*2, pack.RuleCount, len(scan.Paths.Scanned), len(scan.Results), findings)
 			}
 			expected := map[string][2]int{}
 			err = filepath.WalkDir(filepath.Join("..", "..", "rules", group), func(path string, entry os.DirEntry, err error) error {
