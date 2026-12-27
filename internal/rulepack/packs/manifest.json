@@ -4,14 +4,14 @@
     {
       "name": "core",
       "version": "1.2.0",
-      "digest": "sha256:593ee24548b402e4dad4327cbcdd7806101e3b245ccb9d5f02f7292f6cbfbaed",
+      "digest": "sha256:1defb0f2ea26268b0e0fa7999bd8717d6de2a48217224fc4ccfa140a07c2f3ed",
       "ruleCount": 66,
       "engineVersion": "2.2.0"
     },
     {
       "name": "experimental",
       "version": "1.2.0",
-      "digest": "sha256:5fe8f012ecb0a1af0b91e016341f6b832aac812a6ce5c3932f8de9df031d6e25",
+      "digest": "sha256:92e0be1a060966757de1f1b709f0340cabcd70e1ddd5ec029f33b0606f955334",
       "ruleCount": 26,
       "engineVersion": "2.2.0"
     },

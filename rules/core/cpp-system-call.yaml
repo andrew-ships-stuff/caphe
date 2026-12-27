@@ -4,6 +4,8 @@ rules:
     message: A shell command is executed from C++ code; review whether untrusted input can reach it.
     severity: WARNING
     languages: [cpp]
+    paths:
+      exclude: ["*.c"]
     patterns:
       - pattern-either:
           - pattern: system($CMD)

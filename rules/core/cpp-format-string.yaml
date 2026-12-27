@@ -4,6 +4,8 @@ rules:
     message: A printf-family call uses a non-literal format string; review the data source.
     severity: WARNING
     languages: [cpp]
+    paths:
+      exclude: ["*.c"]
     patterns:
       - pattern-either:
           - patterns:

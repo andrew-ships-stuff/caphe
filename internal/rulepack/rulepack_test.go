@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -46,6 +47,32 @@ func TestEmbeddedPacks(t *testing.T) {
 	}
 	if _, err := Resolve("p/security-audit"); err == nil {
 		t.Fatal("remote preset accepted as bundled pack")
+	}
+}
+
+func TestCppRulesExcludeCFiles(t *testing.T) {
+	for _, name := range []string{"core", "experimental"} {
+		pack, err := Resolve("caphe:rules-" + name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var parsed struct {
+			Rules []struct {
+				ID        string   `yaml:"id"`
+				Languages []string `yaml:"languages"`
+				Paths     struct {
+					Exclude []string `yaml:"exclude"`
+				} `yaml:"paths"`
+			} `yaml:"rules"`
+		}
+		if err := yaml.Unmarshal(pack.Bytes, &parsed); err != nil {
+			t.Fatal(err)
+		}
+		for _, rule := range parsed.Rules {
+			if slices.Contains(rule.Languages, "cpp") && !slices.Contains(rule.Paths.Exclude, "*.c") {
+				t.Errorf("%s: C++ rule %s can also scan C fixtures", name, rule.ID)
+			}
+		}
 	}
 }
 

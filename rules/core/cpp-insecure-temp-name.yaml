@@ -4,6 +4,8 @@ rules:
     message: tmpnam returns a temporary path without creating the file, leaving a race window.
     severity: WARNING
     languages: [cpp]
+    paths:
+      exclude: ["*.c"]
     patterns:
       - pattern: std::tmpnam($BUF)
     metadata:

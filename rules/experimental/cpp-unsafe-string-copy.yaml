@@ -4,6 +4,8 @@ rules:
     message: An unbounded string copy can overflow the destination buffer.
     severity: WARNING
     languages: [cpp]
+    paths:
+      exclude: ["*.c"]
     patterns:
       - pattern-either:
           - pattern: gets($BUF)
