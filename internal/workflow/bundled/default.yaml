@@ -18,7 +18,7 @@ spec:
       uses: scanner.opengrep
       optional: true
       with:
-        ruleset: p/security-audit
+        ruleset: caphe:rules-core
     - id: sbom
       uses: scanner.syft
       optional: true

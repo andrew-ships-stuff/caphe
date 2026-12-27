@@ -6,6 +6,8 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"io"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"sort"
@@ -13,6 +15,7 @@ import (
 	"time"
 
 	"github.com/andrew-ships-stuff/caphe/internal/findings"
+	"github.com/andrew-ships-stuff/caphe/internal/rulepack"
 	"github.com/andrew-ships-stuff/caphe/internal/standalone"
 )
 
@@ -55,6 +58,7 @@ func (s *Scanner) Validate(raw json.RawMessage) error {
 	switch s.id {
 	case "scanner.opengrep":
 		allowed["ruleset"] = true
+		allowed["rulesetDigest"] = true
 	case "scanner.syft":
 		allowed["outputFormat"] = true
 	case "scanner.grype":
@@ -78,6 +82,20 @@ func (s *Scanner) Validate(raw json.RawMessage) error {
 	for k := range c {
 		if !allowed[k] {
 			return fmt.Errorf("unsupported configuration key %q", k)
+		}
+	}
+	if s.id == "scanner.opengrep" {
+		if value, ok := c["ruleset"]; ok {
+			ref, ok := value.(string)
+			if !ok || ref == "" || strings.HasPrefix(ref, "-") || strings.ContainsAny(ref, "\r\n\x00") {
+				return fmt.Errorf("invalid ruleset")
+			}
+		}
+		if value, ok := c["rulesetDigest"]; ok {
+			digest, ok := value.(string)
+			if !ok || !validSHA256Digest(digest) {
+				return fmt.Errorf("rulesetDigest must be a lowercase sha256 digest")
+			}
 		}
 	}
 	if s.id == "scanner.opa" {
@@ -135,6 +153,10 @@ func (s *Scanner) Execute(ctx context.Context, req Request) (Result, error) {
 	if err != nil {
 		return Result{}, err
 	}
+	version := ""
+	if s.id == "scanner.opengrep" {
+		version = s.Detect(ctx).Version
+	}
 	var env []string
 	if standalone.Available() {
 		env = []string{"SYFT_CHECK_FOR_APP_UPDATE=false"}
@@ -156,7 +178,7 @@ func (s *Scanner) Execute(ctx context.Context, req Request) (Result, error) {
 	}
 	out, _, code, err := RunCommandEnv(ctx, req.Target, p, args, req.MaxOutput, env)
 	if err != nil && !(s.id == "scanner.osv" && code == 1) {
-		return Result{Command: append([]string{p}, args...), ExitCode: code, Duration: time.Since(start)}, err
+		return Result{Command: append([]string{p}, args...), ExitCode: code, Duration: time.Since(start), Version: version}, err
 	}
 	if s.id == "scanner.checkov" {
 		includeSensitive, _ := cfg["includeSensitiveOutput"].(bool)
@@ -175,14 +197,17 @@ func (s *Scanner) Execute(ctx context.Context, req Request) (Result, error) {
 	}
 	parsed, err := ParseScannerOutput(s.id, out)
 	if err != nil {
-		return Result{Raw: out, Command: append([]string{p}, args...), ExitCode: code, Duration: time.Since(start)}, err
+		return Result{Raw: out, Command: append([]string{p}, args...), ExitCode: code, Duration: time.Since(start), Version: version}, err
 	}
-	return Result{Findings: parsed, Raw: out, Command: append([]string{p}, args...), ExitCode: code, Duration: time.Since(start), Version: s.Detect(ctx).Version}, nil
+	if version == "" {
+		version = s.Detect(ctx).Version
+	}
+	return Result{Findings: parsed, Raw: out, Command: append([]string{p}, args...), ExitCode: code, Duration: time.Since(start), Version: version}, nil
 }
 func (s *Scanner) args(target string, cfg map[string]any, inputs map[string]string) ([]string, error) {
 	switch s.id {
 	case "scanner.opengrep":
-		rules := "p/security-audit"
+		rules := "caphe:rules-core"
 		if v, ok := cfg["ruleset"].(string); ok && v != "" {
 			rules = v
 		}
@@ -190,14 +215,56 @@ func (s *Scanner) args(target string, cfg map[string]any, inputs map[string]stri
 			return nil, fmt.Errorf("invalid ruleset")
 		}
 		if rules == "caphe:standalone-rules" {
-			resolved, err := standalone.Rules()
+			return nil, fmt.Errorf("caphe:standalone-rules was replaced; use caphe:rules-core and recompile")
+		}
+		if strings.HasPrefix(rules, "caphe:") {
+			resolved, pack, err := rulepack.Extract(rules)
 			if err != nil {
 				return nil, err
 			}
-			if resolved == "" {
-				return nil, fmt.Errorf("standalone rules unavailable")
+			if expected, ok := cfg["rulesetDigest"].(string); ok && expected != pack.Digest {
+				return nil, fmt.Errorf("bundled ruleset digest mismatch")
+			}
+			if rules == "caphe:rules-core" && standalone.Available() {
+				resolved, err = standalone.Rules()
+				if err != nil {
+					return nil, err
+				}
 			}
 			rules = resolved
+		} else if expected, ok := cfg["rulesetDigest"].(string); ok {
+			if rules == "auto" || strings.HasPrefix(rules, "p/") || strings.HasPrefix(rules, "r/") || strings.HasPrefix(rules, "s/") || strings.Contains(rules, "://") {
+				return nil, fmt.Errorf("remote ruleset bytes cannot be verified by Caphe")
+			}
+			path := rules
+			if !filepath.IsAbs(path) {
+				path = filepath.Join(target, path)
+			}
+			file, err := os.Open(path)
+			if err != nil {
+				return nil, fmt.Errorf("read local ruleset: %w", err)
+			}
+			info, err := file.Stat()
+			if err != nil || !info.Mode().IsRegular() || info.Size() > 8<<20 {
+				file.Close()
+				return nil, fmt.Errorf("local ruleset must be a regular file under 8 MiB")
+			}
+			data, err := io.ReadAll(io.LimitReader(file, 8<<20+1))
+			closeErr := file.Close()
+			if err != nil {
+				return nil, fmt.Errorf("read local ruleset: %w", err)
+			}
+			if closeErr != nil || len(data) > 8<<20 {
+				return nil, fmt.Errorf("local ruleset exceeds 8 MiB or could not be closed")
+			}
+			sum := sha256.Sum256(data)
+			if got := fmt.Sprintf("sha256:%x", sum); got != expected {
+				return nil, fmt.Errorf("local ruleset digest mismatch")
+			}
+			rules, err = snapshotLocalRules(data, expected, filepath.Ext(path))
+			if err != nil {
+				return nil, err
+			}
 		}
 		return []string{"scan", "--json", "--config", rules, "."}, nil
 	case "scanner.syft":
@@ -277,6 +344,87 @@ func (s *Scanner) args(target string, cfg map[string]any, inputs map[string]stri
 		return append(args, query), nil
 	}
 	return nil, fmt.Errorf("unsupported scanner")
+}
+
+func validSHA256Digest(digest string) bool {
+	if len(digest) != len("sha256:")+64 || !strings.HasPrefix(digest, "sha256:") {
+		return false
+	}
+	for _, c := range digest[len("sha256:"):] {
+		if (c < '0' || c > '9') && (c < 'a' || c > 'f') {
+			return false
+		}
+	}
+	return true
+}
+
+func snapshotLocalRules(data []byte, digest, extension string) (string, error) {
+	if extension != ".json" && extension != ".yml" {
+		extension = ".yaml"
+	}
+	root, err := os.UserCacheDir()
+	if err != nil {
+		return "", err
+	}
+	dir := filepath.Join(root, "caphe", "rules")
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return "", err
+	}
+	info, err := os.Lstat(dir)
+	if err != nil || !info.IsDir() {
+		return "", fmt.Errorf("local ruleset cache is not a directory")
+	}
+	if err := os.Chmod(dir, 0o700); err != nil {
+		return "", err
+	}
+	path := filepath.Join(dir, "local-"+strings.TrimPrefix(digest, "sha256:")+extension)
+	if verifiedRuleFile(path, digest) {
+		return path, nil
+	}
+	tmp, err := os.CreateTemp(dir, ".local-rule-*")
+	if err != nil {
+		return "", err
+	}
+	defer os.Remove(tmp.Name())
+	if _, err := tmp.Write(data); err != nil {
+		tmp.Close()
+		return "", err
+	}
+	if err := tmp.Chmod(0o400); err != nil {
+		tmp.Close()
+		return "", err
+	}
+	if err := tmp.Close(); err != nil {
+		return "", err
+	}
+	if err := os.Rename(tmp.Name(), path); err != nil {
+		if verifiedRuleFile(path, digest) {
+			return path, nil
+		}
+		return "", err
+	}
+	if !verifiedRuleFile(path, digest) {
+		return "", fmt.Errorf("local ruleset snapshot digest mismatch")
+	}
+	return path, nil
+}
+
+func verifiedRuleFile(path, digest string) bool {
+	info, err := os.Lstat(path)
+	if err != nil || !info.Mode().IsRegular() || info.Size() > 8<<20 {
+		return false
+	}
+	file, err := os.Open(path)
+	if err != nil {
+		return false
+	}
+	data, err := io.ReadAll(io.LimitReader(file, 8<<20+1))
+	closeErr := file.Close()
+	if err != nil || closeErr != nil || len(data) > 8<<20 {
+		return false
+	}
+	sum := sha256.Sum256(data)
+	return fmt.Sprintf("sha256:%x", sum) == digest
 }
 
 func ParseScannerOutput(tool string, raw []byte) (findings.Result, error) {

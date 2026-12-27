@@ -55,3 +55,13 @@ func TestCoverageDistinguishesScannerOutcomes(t *testing.T) {
 		t.Fatalf("blocked scanner: %+v", got)
 	}
 }
+
+func TestCoverageRecordsRulePackEvidence(t *testing.T) {
+	identity := &compiler.RulePackIdentity{Reference: "caphe:rules-core", Status: "pinned", Version: "1.0.0", Digest: "sha256:abc", RuleCount: 4, EngineVersion: "2.2.0"}
+	plan := &compiler.Plan{Tasks: []compiler.PlanTask{{ID: "sast", Uses: "scanner.opengrep", RulePack: identity}}}
+	coverage := scanCoverage(plan, []capheruntime.TaskResult{{ID: "sast", Status: capheruntime.StatusSucceeded, ToolVersion: "2.2.0"}})
+	got := coverage.Scanners[0]
+	if got.RuleDataIdentity != "pinned" || got.PackDigest != identity.Digest || got.PackVersion != identity.Version || got.RuleCount != identity.RuleCount || got.PackEngineVersion != identity.EngineVersion || got.ToolVersion != "2.2.0" {
+		t.Fatalf("rule pack evidence lost: %+v", got)
+	}
+}

@@ -15,6 +15,10 @@ type ScannerCoverage struct {
 	ToolVersion       string                  `json:"toolVersion"`
 	RuleDataIdentity  string                  `json:"ruleDataIdentity"`
 	ConfiguredRuleset string                  `json:"configuredRuleset,omitempty"`
+	PackVersion       string                  `json:"packVersion,omitempty"`
+	PackDigest        string                  `json:"packDigest,omitempty"`
+	RuleCount         int                     `json:"ruleCount,omitempty"`
+	PackEngineVersion string                  `json:"packEngineVersion,omitempty"`
 	Reason            string                  `json:"reason,omitempty"`
 	FindingCount      int                     `json:"findingCount"`
 }
@@ -48,6 +52,14 @@ func scanCoverage(plan *compiler.Plan, tasks []capheruntime.TaskResult) Coverage
 		}
 		if ruleset, ok := selected.With["ruleset"].(string); ok {
 			observed.ConfiguredRuleset = ruleset
+		}
+		if selected.RulePack != nil {
+			observed.ConfiguredRuleset = selected.RulePack.Reference
+			observed.RuleDataIdentity = selected.RulePack.Status
+			observed.PackVersion = selected.RulePack.Version
+			observed.PackDigest = selected.RulePack.Digest
+			observed.RuleCount = selected.RulePack.RuleCount
+			observed.PackEngineVersion = selected.RulePack.EngineVersion
 		}
 		if task.Status == capheruntime.StatusSucceeded {
 			observed.Availability = "available"

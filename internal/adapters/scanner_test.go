@@ -1,7 +1,10 @@
 package adapters
 
 import (
+	"context"
+	"crypto/sha256"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -20,6 +23,63 @@ func TestParseOpengrep(t *testing.T) {
 	}
 	if len(r.Findings) != 1 || r.Findings[0].Severity != findings.SeverityHigh || r.Findings[0].Location.StartLine != 7 {
 		t.Fatalf("unexpected parse: %#v", r)
+	}
+}
+
+func TestOpengrepPinnedLocalRuleset(t *testing.T) {
+	scanner := NewScanner("scanner.opengrep", "opengrep")
+	dir := t.TempDir()
+	rules := []byte("rules: []\n")
+	if err := os.WriteFile(filepath.Join(dir, "rules.yaml"), rules, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	sum := sha256.Sum256(rules)
+	digest := fmt.Sprintf("sha256:%x", sum)
+	cfg := map[string]any{"ruleset": "rules.yaml", "rulesetDigest": digest}
+	encoded, _ := json.Marshal(cfg)
+	if err := scanner.Validate(encoded); err != nil {
+		t.Fatal(err)
+	}
+	args, err := scanner.args(dir, cfg, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if args[3] == filepath.Join(dir, "rules.yaml") {
+		t.Fatal("pinned ruleset did not use a verified snapshot")
+	}
+	if stored, err := os.ReadFile(args[3]); err != nil || string(stored) != string(rules) {
+		t.Fatalf("snapshot bytes changed: %q, %v", stored, err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "rules.yaml"), []byte("rules: [changed]\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if stored, err := os.ReadFile(args[3]); err != nil || string(stored) != string(rules) {
+		t.Fatalf("snapshot changed with source: %q, %v", stored, err)
+	}
+	cfg["rulesetDigest"] = "sha256:" + strings.Repeat("0", 64)
+	if _, err := scanner.args(dir, cfg, nil); err == nil || !strings.Contains(err.Error(), "digest mismatch") {
+		t.Fatalf("changed ruleset accepted: %v", err)
+	}
+	cfg["ruleset"] = "p/security-audit"
+	if _, err := scanner.args(dir, cfg, nil); err == nil || !strings.Contains(err.Error(), "remote ruleset") {
+		t.Fatalf("remote preset falsely pinned: %v", err)
+	}
+}
+
+func TestOpengrepParserErrorsPreserveEngineVersion(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("POSIX fake scanner")
+	}
+	dir := t.TempDir()
+	bin := filepath.Join(dir, "opengrep")
+	script := "#!/bin/sh\nif [ \"$1\" = '--version' ]; then echo 2.2.0; else printf '{\"results\":[],\"errors\":[{}]}'; fi\n"
+	if err := os.WriteFile(bin, []byte(script), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
+	res, err := NewScanner("scanner.opengrep", "opengrep").Execute(context.Background(), Request{Target: dir, Config: json.RawMessage(`{"ruleset":"p/security-audit"}`)})
+	if err == nil || !strings.Contains(err.Error(), "1 rule or parser errors") || res.Version != "2.2.0" {
+		t.Fatalf("engine failure lost: version=%q error=%v", res.Version, err)
 	}
 }
 func TestParseGrypePreservesOriginalProperties(t *testing.T) {

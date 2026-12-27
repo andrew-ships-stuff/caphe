@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/andrew-ships-stuff/caphe/internal/adapters"
+	"github.com/andrew-ships-stuff/caphe/internal/rulepack"
 	"github.com/andrew-ships-stuff/caphe/internal/workflow"
 )
 
@@ -57,6 +58,60 @@ type PlanTask struct {
 	ExternalToolVersion string                 `json:"externalToolVersion,omitempty"`
 	InputSchema         map[string]string      `json:"inputSchema,omitempty"`
 	OutputSchema        map[string]string      `json:"outputSchema"`
+	RulePack            *RulePackIdentity      `json:"rulePack,omitempty"`
+}
+
+type RulePackIdentity struct {
+	Reference     string `json:"reference"`
+	Status        string `json:"status"`
+	Version       string `json:"version,omitempty"`
+	Digest        string `json:"digest,omitempty"`
+	RuleCount     int    `json:"ruleCount,omitempty"`
+	EngineVersion string `json:"engineVersion,omitempty"`
+}
+
+var digestPattern = regexp.MustCompile(`^sha256:[0-9a-f]{64}$`)
+
+func ruleIdentity(uses string, config map[string]any) (*RulePackIdentity, error) {
+	if uses != "scanner.opengrep" {
+		return nil, nil
+	}
+	ref := "caphe:rules-core"
+	if value, ok := config["ruleset"].(string); ok && value != "" {
+		ref = value
+	}
+	identity := &RulePackIdentity{Reference: ref}
+	if strings.HasPrefix(ref, "caphe:") {
+		if ref == "caphe:standalone-rules" {
+			return nil, fmt.Errorf("caphe:standalone-rules was replaced; use caphe:rules-core and recompile the workflow")
+		}
+		pack, err := rulepack.Resolve(ref)
+		if err != nil {
+			return nil, err
+		}
+		identity.Status, identity.Version, identity.Digest = "pinned", pack.Version, pack.Digest
+		identity.RuleCount, identity.EngineVersion = pack.RuleCount, pack.EngineVersion
+		if explicit, ok := config["rulesetDigest"].(string); ok && explicit != pack.Digest {
+			return nil, fmt.Errorf("bundled rule pack digest mismatch: %s", ref)
+		}
+		return identity, nil
+	}
+	if explicit, ok := config["rulesetDigest"].(string); ok {
+		if !digestPattern.MatchString(explicit) {
+			return nil, fmt.Errorf("rulesetDigest must be a lowercase sha256 digest")
+		}
+		if isRemoteRuleset(ref) {
+			return nil, fmt.Errorf("remote preset %q cannot be verified by Caphe; omit rulesetDigest and treat it as unpinned", ref)
+		}
+		identity.Status, identity.Digest = "pinned", explicit
+		return identity, nil
+	}
+	identity.Status = "unpinned"
+	return identity, nil
+}
+
+func isRemoteRuleset(ref string) bool {
+	return ref == "auto" || strings.Contains(ref, "://") || strings.HasPrefix(ref, "p/") || strings.HasPrefix(ref, "r/") || strings.HasPrefix(ref, "s/")
 }
 
 type Compiler struct{ registry *adapters.Registry }
@@ -108,11 +163,15 @@ func (c *Compiler) Compile(w *workflow.Workflow) (*Plan, error) {
 			externalVersion = "detected-and-recorded-at-execution"
 		}
 		inputs, outputs := schemasFor(t.Uses)
-		tasks = append(tasks, PlanTask{ID: t.ID, Uses: t.Uses, AdapterVersion: a.Version(), Needs: needs, OptionalNeeds: opts, Optional: t.Optional, With: t.With, Runtime: rp, Resources: t.Resources, ExternalToolVersion: externalVersion, InputSchema: inputs, OutputSchema: outputs})
+		rulePack, err := ruleIdentity(t.Uses, t.With)
+		if err != nil {
+			return nil, fmt.Errorf("task %q rule pack: %w", t.ID, err)
+		}
+		tasks = append(tasks, PlanTask{ID: t.ID, Uses: t.Uses, AdapterVersion: a.Version(), Needs: needs, OptionalNeeds: opts, Optional: t.Optional, With: t.With, Runtime: rp, Resources: t.Resources, ExternalToolVersion: externalVersion, InputSchema: inputs, OutputSchema: outputs, RulePack: rulePack})
 	}
 	sort.Slice(tasks, func(i, j int) bool { return tasks[i].ID < tasks[j].ID })
 	p := &Plan{
-		SchemaVersion: "caphe.dev/lock/v1alpha2", Workflow: w.Metadata, Target: w.Spec.Target,
+		SchemaVersion: "caphe.dev/lock/v1alpha3", Workflow: w.Metadata, Target: w.Spec.Target,
 		Policies: w.Spec.Policies, Tasks: tasks, PolicyVersion: "builtin-v1", CompilerVersion: Version,
 		Gates: []GateResult{
 			{Name: "security", Status: "passed", Detail: "allowlist and bounded-operation checks passed"},
@@ -144,8 +203,8 @@ func ValidateLock(p *Plan, registry *adapters.Registry) error {
 	if p == nil || registry == nil {
 		return fmt.Errorf("lock and adapter registry are required")
 	}
-	if p.SchemaVersion != "caphe.dev/lock/v1alpha2" {
-		return fmt.Errorf("unsupported schemaVersion %q; recompile the workflow", p.SchemaVersion)
+	if p.SchemaVersion != "caphe.dev/lock/v1alpha3" {
+		return fmt.Errorf("unsupported schemaVersion %q; old locks do not pin Opengrep rule content. Recompile the workflow and review the ruleset migration", p.SchemaVersion)
 	}
 	want, err := Digest(p)
 	if err != nil {
