@@ -12,10 +12,10 @@ An opt-in SQS queue with ECS or Lambda workers is described in [sqs.md](sqs.md) 
 The supplied ALB and ingress deployments terminate TLS at the edge and use HTTP on the private backend. Caphe also supports optional TLS 1.3 listeners via `--tls-cert` and `--tls-key` for a separately configured private hop; these flags are not enabled by the supplied AWS manifests. Measure edge and backend negotiation independently before making a post-quantum claim.
 
 The cluster image currently contains Poutine, Syft, Grype, Gitleaks, and zizmor. It
-does not contain Opengrep rules or a Grype vulnerability database. The steps
+uses Caphe's embedded `caphe:rules-core` pack but does not contain a Grype vulnerability database. The steps
 below refresh a shared Grype database for offline workers. Verify the refresh
 job and scan coverage before requiring dependency vulnerability coverage;
-SAST still needs separately provisioned Opengrep rules. Do not treat a healthy
+SAST still needs an available Opengrep executable. Do not treat a healthy
 service or a successful job as proof of complete coverage.
 
 ## Shared preparation

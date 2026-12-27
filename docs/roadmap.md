@@ -28,7 +28,7 @@ Audit integrity now includes package-instance finding identities, scanner-respon
 - Security engineering workbench UI (`caphe ui`) with same-origin API proxy ([deployments.md](deployments.md#workbench))
 - Documentation-to-wiki publishing: `docs/` is the source of truth, synced automatically on merge and by `make wiki-sync` ([documentation.md](documentation.md))
 - Cloudflare Worker edge proxy for an external, authenticated Caphe cluster API; native scanner execution remains on Caphe workers ([cloudflare.md](cloudflare.md))
-- Separate macOS/Linux standalone build embedding the five default scanners, four original Go/Python/JavaScript Opengrep rules, a dated Grype database, llama.cpp, and the default Qwen model. Its SAST coverage is intentionally narrow.
+- Separate macOS/Linux standalone build embedding the five default scanners, the shared original `caphe:rules-core` pack, a dated Grype database, llama.cpp, and the default Qwen model. SAST coverage is limited to fixture-backed rules.
 
 ## Next
 
@@ -46,7 +46,7 @@ Audit integrity now includes package-instance finding identities, scanner-respon
 - Import/export
 - Pinned real-scanner CI for the newer adapters
 - Wider real-tool e2e on Windows beyond the pinned Zizmor smoke test (unit tests run on the Ubuntu/macOS/Windows matrix)
-- Broader Caphe-owned standalone rule coverage, database refresh UX, and Windows standalone artifacts after complete pinned native scanner assets are available
+- Additional fixture-backed Caphe rules, database refresh UX, and Windows standalone artifacts after complete pinned native scanner assets are available
 
 ## Later
 
