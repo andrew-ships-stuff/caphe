@@ -1,0 +1,21 @@
+rules:
+    - id: caphe.typescript.tls-verification-disabled
+      message: TLS certificate verification is disabled in these options.
+      severity: WARNING
+      languages: [typescript]
+      paths:
+        include: ["*.ts"]
+      patterns:
+        - pattern: 'rejectUnauthorized: false'
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: This option disables certificate checks when passed to a Node TLS client.
+        severity_rationale: The pattern can appear in an unused object.
+        fixtures:
+            positive: tests/fixtures/rules/core/typescript-tls-verification-disabled/positive.ts
+            negative: tests/fixtures/rules/core/typescript-tls-verification-disabled/negative.ts
+            expected_start_line: 1
+            expected_end_line: 1

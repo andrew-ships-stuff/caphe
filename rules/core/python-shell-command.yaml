@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: MIT
+rules:
+  - id: caphe.python.shell-command
+    message: A subprocess runs through a shell; review whether untrusted input can reach the command.
+    severity: WARNING
+    languages: [python]
+    patterns:
+      - pattern: 'subprocess.run(..., shell=True, ...)'
+    metadata:
+      owner: Caphe
+      supported_engine: "2.2.0"
+      provenance: Original Caphe rule
+      license: MIT
+      rationale: A shell interprets metacharacters in the command.
+      severity_rationale: The pattern does not establish attacker control.
+      fixtures:
+        positive: tests/fixtures/rules/core/python-shell-command/positive.py
+        negative: tests/fixtures/rules/core/python-shell-command/negative.py
+        expected_start_line: 3
+        expected_end_line: 3

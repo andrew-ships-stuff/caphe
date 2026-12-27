@@ -1,0 +1,57 @@
+rules:
+    - id: caphe.go.shell-command
+      message: A shell runs a command string; review whether untrusted input can reach it.
+      severity: WARNING
+      languages: [go]
+      patterns:
+        - pattern: exec.Command("sh", "-c", $CMD)
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: A shell command string can interpret metacharacters.
+        severity_rationale: The pattern does not establish attacker control.
+        fixtures:
+            positive: tests/fixtures/rules/core/go-shell-command/positive.go
+            negative: tests/fixtures/rules/core/go-shell-command/negative.go
+            expected_start_line: 5
+            expected_end_line: 5
+    - id: caphe.go.sql.query-concat
+      message: SQL query text is assembled by concatenation; review input and use parameters.
+      severity: WARNING
+      languages: [go]
+      patterns:
+        - pattern-either:
+            - pattern: $DB.Query($A + $B, ...)
+            - pattern: $DB.Exec($A + $B, ...)
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: Concatenation into query text can bypass parameter binding.
+        severity_rationale: The pattern does not prove either operand is untrusted.
+        fixtures:
+            positive: tests/fixtures/rules/core/go-sql-query-concat/positive.go
+            negative: tests/fixtures/rules/core/go-sql-query-concat/negative.go
+            expected_start_line: 5
+            expected_end_line: 5
+    - id: caphe.go.tls-verification-disabled
+      message: TLS certificate verification is disabled for this client.
+      severity: ERROR
+      languages: [go]
+      patterns:
+        - pattern: 'tls.Config{..., InsecureSkipVerify: true, ...}'
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: InsecureSkipVerify disables the default certificate and hostname checks.
+        severity_rationale: The setting itself removes a transport security check, though exploitability depends on use.
+        fixtures:
+            positive: tests/fixtures/rules/core/go-tls-verification-disabled/positive.go
+            negative: tests/fixtures/rules/core/go-tls-verification-disabled/negative.go
+            expected_start_line: 5
+            expected_end_line: 5

@@ -1,0 +1,45 @@
+rules:
+    - id: caphe.dockerfile.privilege.root-user
+      message: This image explicitly runs as root; review whether it needs that privilege.
+      severity: WARNING
+      languages: [dockerfile]
+      patterns:
+        - pattern: USER root
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: A root runtime user increases impact if the service is compromised.
+        severity_rationale: Root execution may be required for a build stage and is not itself an exploit.
+        fixtures:
+            positive: tests/fixtures/rules/infrastructure/dockerfile-root-user/positive.Dockerfile
+            negative: tests/fixtures/rules/infrastructure/dockerfile-root-user/negative.Dockerfile
+            expected_start_line: 2
+            expected_end_line: 2
+    - id: caphe.terraform.network.public-ssh
+      message: SSH is permitted from every IPv4 address in this ingress rule.
+      severity: WARNING
+      languages: [terraform]
+      patterns:
+        - pattern: |
+            resource "aws_security_group_rule" $NAME {
+              ...
+              type = "ingress"
+              from_port = 22
+              to_port = 22
+              cidr_blocks = ["0.0.0.0/0"]
+              ...
+            }
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: This ingress rule exposes SSH to any IPv4 source.
+        severity_rationale: Exposure is concrete, while exploitability depends on host access controls.
+        fixtures:
+            positive: tests/fixtures/rules/infrastructure/terraform-public-ssh/positive.tf
+            negative: tests/fixtures/rules/infrastructure/terraform-public-ssh/negative.tf
+            expected_start_line: 1
+            expected_end_line: 8

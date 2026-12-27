@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: MIT
+rules:
+  - id: caphe.dockerfile.privilege.root-user
+    message: This image explicitly runs as root; review whether it needs that privilege.
+    severity: WARNING
+    languages: [dockerfile]
+    patterns:
+      - pattern: USER root
+    metadata:
+      owner: Caphe
+      supported_engine: "2.2.0"
+      provenance: Original Caphe rule
+      license: MIT
+      rationale: A root runtime user increases impact if the service is compromised.
+      severity_rationale: Root execution may be required for a build stage and is not itself an exploit.
+      fixtures:
+        positive: tests/fixtures/rules/infrastructure/dockerfile-root-user/positive.Dockerfile
+        negative: tests/fixtures/rules/infrastructure/dockerfile-root-user/negative.Dockerfile
+        expected_start_line: 2
+        expected_end_line: 2

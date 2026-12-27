@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: MIT
+rules:
+  - id: caphe.python.deserialization.yaml-unsafe-loader
+    message: YAML is loaded with a constructor that can create Python objects.
+    severity: WARNING
+    languages: [python]
+    patterns:
+      - pattern: yaml.load($DATA, Loader=yaml.UnsafeLoader)
+    metadata:
+      owner: Caphe
+      supported_engine: "2.2.0"
+      provenance: Original Caphe rule
+      license: MIT
+      rationale: UnsafeLoader can construct arbitrary Python objects from YAML data.
+      severity_rationale: The input may still be trusted; this rule is experimental pending broader API coverage.
+      fixtures:
+        positive: tests/fixtures/rules/experimental/python-yaml-unsafe-loader/positive.py
+        negative: tests/fixtures/rules/experimental/python-yaml-unsafe-loader/negative.py
+        expected_start_line: 3
+        expected_end_line: 3

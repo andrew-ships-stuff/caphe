@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: MIT
+rules:
+  - id: caphe.javascript.injection.child-process-exec
+    message: Child process exec invokes a shell; review the command data source.
+    severity: WARNING
+    languages: [javascript]
+    patterns:
+      - pattern: child_process.exec($CMD, ...)
+    metadata:
+      owner: Caphe
+      supported_engine: "2.2.0"
+      provenance: Original Caphe rule
+      license: MIT
+      rationale: Node child_process.exec passes command text to a shell.
+      severity_rationale: The pattern does not prove attacker control.
+      fixtures:
+        positive: tests/fixtures/rules/core/javascript-child-process-exec/positive.js
+        negative: tests/fixtures/rules/core/javascript-child-process-exec/negative.js
+        expected_start_line: 2
+        expected_end_line: 2
