@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: MIT
+rules:
+  - id: caphe.typescript.ai.tool-dynamic-code
+    message: A TypeScript agent registers a structured dynamic tool; restrict model output and require approval.
+    severity: WARNING
+    languages: [typescript]
+    patterns:
+      - pattern: 'new DynamicStructuredTool({ name: $NAME, schema: $SCHEMA, func: $FUNC })'
+    metadata:
+      owner: Caphe
+      supported_engine: "2.2.0"
+      provenance: Original Caphe rule
+      license: MIT
+      rationale: Structured dynamic tools expose application callbacks to model-selected agent execution, where prompt or retrieval data must not become authorization.
+      severity_rationale: The pattern does not establish that the callback performs a side effect or that approval is absent.
+      fixtures:
+        positive: tests/fixtures/rules/core/typescript-ai-tool-dynamic-code/positive.ts
+        negative: tests/fixtures/rules/core/typescript-ai-tool-dynamic-code/negative.ts
+        expected_start_line: 2
+        expected_end_line: 2

@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: MIT
+rules:
+  - id: caphe.php.ai.tool-shell
+    message: A PHP application sends tool declarations to an OpenAI-style response API; require approval and bounded arguments.
+    severity: WARNING
+    languages: [php]
+    patterns:
+      - pattern: $CLIENT->responses()->create($REQUEST)
+    metadata:
+      owner: Caphe
+      supported_engine: "2.2.0"
+      provenance: Original Caphe rule
+      license: MIT
+      rationale: Tool declarations let model output select application operations; arguments and approval need server-side policy independent of the model.
+      severity_rationale: The pattern does not establish tool side effects or missing approval.
+      fixtures:
+        positive: tests/fixtures/rules/core/php-ai-tool-shell/positive.php
+        negative: tests/fixtures/rules/core/php-ai-tool-shell/negative.php
+        expected_start_line: 2
+        expected_end_line: 2

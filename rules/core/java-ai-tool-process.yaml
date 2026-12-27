@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: MIT
+rules:
+  - id: caphe.java.ai.tool-process
+    message: A Java agent imports application methods as tools; require explicit approval and fixed process arguments.
+    severity: WARNING
+    languages: [java]
+    patterns:
+      - pattern: ToolSpecifications.toolSpecificationsFrom($OBJECT)
+    metadata:
+      owner: Caphe
+      supported_engine: "2.2.0"
+      provenance: Original Caphe rule
+      license: MIT
+      rationale: Exposing application methods as agent tools allows model-selected calls to cross an authorization boundary unless each tool validates arguments and approval.
+      severity_rationale: The pattern does not establish that the object has side effects or that approval is absent.
+      fixtures:
+        positive: tests/fixtures/rules/core/java-ai-tool-process/positive.java
+        negative: tests/fixtures/rules/core/java-ai-tool-process/negative.java
+        expected_start_line: 3
+        expected_end_line: 3

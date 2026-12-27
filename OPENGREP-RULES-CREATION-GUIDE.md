@@ -21,7 +21,7 @@ This is an operational handoff for maintaining Caphe's original, MIT-licensed ru
 - `scripts/build-rulepacks/`: deterministic source validator and pack generator.
 - `internal/rulepack/packs/`: generated canonical YAML and `manifest.json`; these bytes are embedded in ordinary and standalone binaries.
 
-The current pack version is `1.2.0`, built for pinned Opengrep `2.2.0`. The core pack has 66 rules across Go, Python, JavaScript, TypeScript, Java, Kotlin, Scala, Rust, C, C++, C#, PHP, Ruby, and Solidity. Infrastructure has 11 rules (Terraform `.tf`/`.hcl`, Dockerfile, Kubernetes YAML); experimental has 26 rules. The regression corpus is four files with six expected core findings. These are fixture-backed observations, not broad language coverage or a measured production false-positive rate. Read the current manifest before quoting a digest or count; these values change when rules change.
+The current pack version is `1.3.0`, built for pinned Opengrep `2.2.0`. The core pack has 80 rules across Go, Python, JavaScript, TypeScript, Java, Kotlin, Scala, Rust, C, C++, C#, PHP, Ruby, and Solidity. It includes one original, narrow AI-agent tool or dynamic-execution indicator in each core language. Infrastructure has 11 rules (Terraform `.tf`/`.hcl`, Dockerfile, Kubernetes YAML); experimental has 26 rules. The regression corpus is four files with six expected core findings. These are fixture-backed observations, not broad language coverage or a measured production false-positive rate. Read the current manifest before quoting a digest or count; these values change when rules change.
 
 ## One rule at a time
 

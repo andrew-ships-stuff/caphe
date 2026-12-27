@@ -1,4 +1,22 @@
 rules:
+    - id: caphe.c.ai.tool-shell
+      message: A C application exposes an AI tool execution entry point; require explicit approval and argument boundaries.
+      severity: WARNING
+      languages: [c]
+      patterns:
+        - pattern: execute_ai_tool($CMD)
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: A named AI tool entry point can turn model or retrieval data into application actions unless arguments and approval are validated outside the model.
+        severity_rationale: The pattern does not establish missing approval or a side effect.
+        fixtures:
+            positive: tests/fixtures/rules/core/c-ai-tool-shell/positive.c
+            negative: tests/fixtures/rules/core/c-ai-tool-shell/negative.c
+            expected_start_line: 2
+            expected_end_line: 2
     - id: caphe.c.injection.format-string
       message: A printf-family call uses a non-literal format string; review the data source.
       severity: WARNING
@@ -64,6 +82,26 @@ rules:
             negative: tests/fixtures/rules/core/c-system-call/negative.c
             expected_start_line: 4
             expected_end_line: 4
+    - id: caphe.cpp.ai.tool-shell
+      message: A C++ application exposes an AI tool execution entry point; require explicit approval and argument boundaries.
+      severity: WARNING
+      languages: [cpp]
+      paths:
+        exclude: ["*.c"]
+      patterns:
+        - pattern: execute_ai_tool($CMD)
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: A named AI tool entry point can turn model or retrieval data into application actions unless arguments and approval are validated outside the model.
+        severity_rationale: The pattern does not establish missing approval or a side effect.
+        fixtures:
+            positive: tests/fixtures/rules/core/cpp-ai-tool-shell/positive.cpp
+            negative: tests/fixtures/rules/core/cpp-ai-tool-shell/negative.cpp
+            expected_start_line: 2
+            expected_end_line: 2
     - id: caphe.cpp.injection.format-string
       message: A printf-family call uses a non-literal format string; review the data source.
       severity: WARNING
@@ -135,6 +173,24 @@ rules:
             negative: tests/fixtures/rules/core/cpp-system-call/negative.cpp
             expected_start_line: 4
             expected_end_line: 4
+    - id: caphe.csharp.ai.tool-process
+      message: A C# agent exposes a kernel function as a tool; require explicit approval and fixed arguments.
+      severity: WARNING
+      languages: [csharp]
+      patterns:
+        - pattern: KernelFunctionFactory.CreateFromMethod($METHOD, $NAME)
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: Kernel functions expose application callbacks to model-selected agent execution, which requires independent argument and approval checks.
+        severity_rationale: The pattern does not establish that the callback has side effects or that approval is absent.
+        fixtures:
+            positive: tests/fixtures/rules/core/csharp-ai-tool-process/positive.cs
+            negative: tests/fixtures/rules/core/csharp-ai-tool-process/negative.cs
+            expected_start_line: 3
+            expected_end_line: 3
     - id: caphe.csharp.deserialization.binary-formatter
       message: BinaryFormatter is used for deserialization; review the origin of these bytes.
       severity: WARNING
@@ -231,6 +287,24 @@ rules:
             negative: tests/fixtures/rules/core/csharp-xxe-dtd/negative.cs
             expected_start_line: 6
             expected_end_line: 6
+    - id: caphe.go.ai.tool-shell
+      message: An AI-enabled Go agent exposes tools to the model; require explicit approval and argument boundaries.
+      severity: WARNING
+      languages: [go]
+      patterns:
+        - pattern: llms.GenerateContent($CTX, $MESSAGES, llms.WithTools($TOOLS))
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: Model tool declarations can let agent output select an application operation; execution policy must validate tool names and arguments before side effects.
+        severity_rationale: The pattern does not establish that a tool performs a side effect or that user approval is absent.
+        fixtures:
+            positive: tests/fixtures/rules/core/go-ai-tool-shell/positive.go
+            negative: tests/fixtures/rules/core/go-ai-tool-shell/negative.go
+            expected_start_line: 14
+            expected_end_line: 14
     - id: caphe.go.redirect.request-query
       message: A request query value is used directly as an HTTP redirect destination.
       severity: WARNING
@@ -343,6 +417,24 @@ rules:
             negative: tests/fixtures/rules/core/go-tls-verification-disabled/negative.go
             expected_start_line: 5
             expected_end_line: 5
+    - id: caphe.java.ai.tool-process
+      message: A Java agent imports application methods as tools; require explicit approval and fixed process arguments.
+      severity: WARNING
+      languages: [java]
+      patterns:
+        - pattern: ToolSpecifications.toolSpecificationsFrom($OBJECT)
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: Exposing application methods as agent tools allows model-selected calls to cross an authorization boundary unless each tool validates arguments and approval.
+        severity_rationale: The pattern does not establish that the object has side effects or that approval is absent.
+        fixtures:
+            positive: tests/fixtures/rules/core/java-ai-tool-process/positive.java
+            negative: tests/fixtures/rules/core/java-ai-tool-process/negative.java
+            expected_start_line: 3
+            expected_end_line: 3
     - id: caphe.java.injection.command-exec
       message: The Java runtime executes a command; review whether untrusted input can reach it.
       severity: WARNING
@@ -516,6 +608,24 @@ rules:
             negative: tests/fixtures/rules/core/java-xxe-configuration/negative.java
             expected_start_line: 6
             expected_end_line: 6
+    - id: caphe.javascript.ai.tool-dynamic-code
+      message: A JavaScript agent registers a dynamic tool; restrict model output and require approval.
+      severity: WARNING
+      languages: [javascript]
+      patterns:
+        - pattern: 'new DynamicTool({ name: $NAME, func: $FUNC })'
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: Dynamic tool registration exposes an application callback to model-selected agent execution, where prompt or retrieval data must not become an implicit authorization boundary.
+        severity_rationale: The pattern does not establish that the callback performs a side effect or that approval is absent.
+        fixtures:
+            positive: tests/fixtures/rules/core/javascript-ai-tool-dynamic-code/positive.js
+            negative: tests/fixtures/rules/core/javascript-ai-tool-dynamic-code/negative.js
+            expected_start_line: 2
+            expected_end_line: 2
     - id: caphe.javascript.injection.child-process-exec
       message: Child process exec invokes a shell; review the command data source.
       severity: WARNING
@@ -657,6 +767,24 @@ rules:
             negative: tests/fixtures/rules/core/javascript-tls-verification-disabled/negative.js
             expected_start_line: 1
             expected_end_line: 1
+    - id: caphe.kotlin.ai.tool-process
+      message: A Kotlin agent is built with application tools; require explicit approval and fixed tool arguments.
+      severity: WARNING
+      languages: [kotlin]
+      patterns:
+        - pattern: AiServices.builder($TYPE).tools($TOOLS).build()
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: Agent service tool declarations let model output select application callbacks; callback arguments and approval need independent policy checks.
+        severity_rationale: The pattern does not establish side effects or missing approval.
+        fixtures:
+            positive: tests/fixtures/rules/core/kotlin-ai-tool-process/positive.kt
+            negative: tests/fixtures/rules/core/kotlin-ai-tool-process/negative.kt
+            expected_start_line: 2
+            expected_end_line: 2
     - id: caphe.kotlin.injection.command-exec
       message: The Java runtime executes a command; review whether untrusted input can reach it.
       severity: WARNING
@@ -743,6 +871,24 @@ rules:
             negative: tests/fixtures/rules/core/kotlin-xml-secure-processing-disabled/negative.kt
             expected_start_line: 6
             expected_end_line: 6
+    - id: caphe.php.ai.tool-shell
+      message: A PHP application sends tool declarations to an OpenAI-style response API; require approval and bounded arguments.
+      severity: WARNING
+      languages: [php]
+      patterns:
+        - pattern: $CLIENT->responses()->create($REQUEST)
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: Tool declarations let model output select application operations; arguments and approval need server-side policy independent of the model.
+        severity_rationale: The pattern does not establish tool side effects or missing approval.
+        fixtures:
+            positive: tests/fixtures/rules/core/php-ai-tool-shell/positive.php
+            negative: tests/fixtures/rules/core/php-ai-tool-shell/negative.php
+            expected_start_line: 2
+            expected_end_line: 2
     - id: caphe.php.injection.eval
       message: Eval executes a PHP expression; review the data source.
       severity: WARNING
@@ -893,6 +1039,24 @@ rules:
             negative: tests/fixtures/rules/core/php-unserialize/negative.php
             expected_start_line: 3
             expected_end_line: 3
+    - id: caphe.python.ai.tool-shell
+      message: A Python agent exposes tools with LangChain-style agent execution; require approval and bounded arguments.
+      severity: WARNING
+      languages: [python]
+      patterns:
+        - pattern: AgentExecutor.from_agent_and_tools(...)
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: Agent executors can dispatch model-selected tools, so tool boundaries and authorization must be enforced outside the model.
+        severity_rationale: The pattern does not prove that a tool performs a side effect or that approval is absent.
+        fixtures:
+            positive: tests/fixtures/rules/core/python-ai-tool-shell/positive.py
+            negative: tests/fixtures/rules/core/python-ai-tool-shell/negative.py
+            expected_start_line: 2
+            expected_end_line: 2
     - id: caphe.python.injection.eval
       message: Eval executes a Python expression; review the data source.
       severity: WARNING
@@ -1058,6 +1222,24 @@ rules:
             negative: tests/fixtures/rules/core/python-unverified-ssl-context/negative.py
             expected_start_line: 6
             expected_end_line: 6
+    - id: caphe.ruby.ai.tool-shell
+      message: A Ruby application sends tool declarations to an OpenAI-style chat API; require approval and bounded arguments.
+      severity: WARNING
+      languages: [ruby]
+      patterns:
+        - pattern: '$CLIENT.chat(parameters: $PARAMETERS)'
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: Tool declarations let model output select application operations; arguments and approval need server-side policy independent of the model.
+        severity_rationale: The pattern does not establish tool side effects or missing approval.
+        fixtures:
+            positive: tests/fixtures/rules/core/ruby-ai-tool-shell/positive.rb
+            negative: tests/fixtures/rules/core/ruby-ai-tool-shell/negative.rb
+            expected_start_line: 2
+            expected_end_line: 2
     - id: caphe.ruby.injection.eval
       message: Eval executes a Ruby expression; review the data source.
       severity: WARNING
@@ -1132,6 +1314,24 @@ rules:
             negative: tests/fixtures/rules/core/ruby-system-call/negative.rb
             expected_start_line: 2
             expected_end_line: 2
+    - id: caphe.rust.ai.tool-process
+      message: A Rust agent sends a prompt to a tool-capable model; require explicit approval and fixed arguments.
+      severity: WARNING
+      languages: [rust]
+      patterns:
+        - pattern: $AGENT.prompt($PROMPT).await
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: Agent prompts can drive model-selected tools, so callback arguments and approval need independent policy checks.
+        severity_rationale: The pattern does not establish tool side effects or missing approval.
+        fixtures:
+            positive: tests/fixtures/rules/core/rust-ai-tool-process/positive.rs
+            negative: tests/fixtures/rules/core/rust-ai-tool-process/negative.rs
+            expected_start_line: 2
+            expected_end_line: 2
     - id: caphe.rust.tls.cert-verification-disabled
       message: TLS certificate or hostname verification is disabled for this client.
       severity: ERROR
@@ -1194,6 +1394,24 @@ rules:
             negative: tests/fixtures/rules/core/rust-world-writable-permissions/negative.rs
             expected_start_line: 5
             expected_end_line: 5
+    - id: caphe.scala.ai.tool-process
+      message: A Scala agent calls a chat language model; require explicit tool approval and fixed arguments.
+      severity: WARNING
+      languages: [scala]
+      patterns:
+        - pattern: $MODEL.generate($PROMPT)
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: Model output can become tool input unless application policy validates names and arguments independently.
+        severity_rationale: The pattern does not establish tool side effects or missing approval.
+        fixtures:
+            positive: tests/fixtures/rules/core/scala-ai-tool-process/positive.scala
+            negative: tests/fixtures/rules/core/scala-ai-tool-process/negative.scala
+            expected_start_line: 3
+            expected_end_line: 3
     - id: caphe.scala.injection.command-exec
       message: The Java runtime executes a command; review whether untrusted input can reach it.
       severity: WARNING
@@ -1262,6 +1480,24 @@ rules:
             negative: tests/fixtures/rules/core/scala-xml-secure-processing-disabled/negative.scala
             expected_start_line: 6
             expected_end_line: 6
+    - id: caphe.solidity.ai.delegatecall
+      message: An AI-controlled contract may delegate arbitrary execution; restrict targets and caller policy.
+      severity: ERROR
+      languages: [solidity]
+      patterns:
+        - pattern: $TARGET.delegatecall($DATA)
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: Delegatecall executes target code in the caller's storage and authorization context, so model-derived targets or calldata can expand an agent's blockchain privileges.
+        severity_rationale: The pattern establishes a high-risk privileged execution primitive, but does not prove model control or that it is used by an AI agent.
+        fixtures:
+            positive: tests/fixtures/rules/core/solidity-ai-tool-delegatecall/positive.sol
+            negative: tests/fixtures/rules/core/solidity-ai-tool-delegatecall/negative.sol
+            expected_start_line: 5
+            expected_end_line: 5
     - id: caphe.solidity.auth.tx-origin
       message: Authorization is based on tx.origin, which is the external account rather than the immediate caller.
       severity: WARNING
@@ -1282,6 +1518,24 @@ rules:
             negative: tests/fixtures/rules/core/solidity-tx-origin/negative.sol
             expected_start_line: 8
             expected_end_line: 8
+    - id: caphe.typescript.ai.tool-dynamic-code
+      message: A TypeScript agent registers a structured dynamic tool; restrict model output and require approval.
+      severity: WARNING
+      languages: [typescript]
+      patterns:
+        - pattern: 'new DynamicStructuredTool({ name: $NAME, schema: $SCHEMA, func: $FUNC })'
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: Structured dynamic tools expose application callbacks to model-selected agent execution, where prompt or retrieval data must not become authorization.
+        severity_rationale: The pattern does not establish that the callback performs a side effect or that approval is absent.
+        fixtures:
+            positive: tests/fixtures/rules/core/typescript-ai-tool-dynamic-code/positive.ts
+            negative: tests/fixtures/rules/core/typescript-ai-tool-dynamic-code/negative.ts
+            expected_start_line: 2
+            expected_end_line: 2
     - id: caphe.typescript.xss.angular-query-trust-html
       message: An Angular HTML trust bypass receives a route query value directly; do not mark user input as trusted HTML.
       severity: WARNING

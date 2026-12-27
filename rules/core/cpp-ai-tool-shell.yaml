@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: MIT
+rules:
+  - id: caphe.cpp.ai.tool-shell
+    message: A C++ application exposes an AI tool execution entry point; require explicit approval and argument boundaries.
+    severity: WARNING
+    languages: [cpp]
+    paths:
+      exclude: ["*.c"]
+    patterns:
+      - pattern: execute_ai_tool($CMD)
+    metadata:
+      owner: Caphe
+      supported_engine: "2.2.0"
+      provenance: Original Caphe rule
+      license: MIT
+      rationale: A named AI tool entry point can turn model or retrieval data into application actions unless arguments and approval are validated outside the model.
+      severity_rationale: The pattern does not establish missing approval or a side effect.
+      fixtures:
+        positive: tests/fixtures/rules/core/cpp-ai-tool-shell/positive.cpp
+        negative: tests/fixtures/rules/core/cpp-ai-tool-shell/negative.cpp
+        expected_start_line: 2
+        expected_end_line: 2

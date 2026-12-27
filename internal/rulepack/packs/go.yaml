@@ -1,4 +1,22 @@
 rules:
+    - id: caphe.go.ai.tool-shell
+      message: An AI-enabled Go agent exposes tools to the model; require explicit approval and argument boundaries.
+      severity: WARNING
+      languages: [go]
+      patterns:
+        - pattern: llms.GenerateContent($CTX, $MESSAGES, llms.WithTools($TOOLS))
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: Model tool declarations can let agent output select an application operation; execution policy must validate tool names and arguments before side effects.
+        severity_rationale: The pattern does not establish that a tool performs a side effect or that user approval is absent.
+        fixtures:
+            positive: tests/fixtures/rules/core/go-ai-tool-shell/positive.go
+            negative: tests/fixtures/rules/core/go-ai-tool-shell/negative.go
+            expected_start_line: 14
+            expected_end_line: 14
     - id: caphe.go.redirect.request-query
       message: A request query value is used directly as an HTTP redirect destination.
       severity: WARNING

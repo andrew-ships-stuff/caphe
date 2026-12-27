@@ -1,4 +1,22 @@
 rules:
+    - id: caphe.javascript.ai.tool-dynamic-code
+      message: A JavaScript agent registers a dynamic tool; restrict model output and require approval.
+      severity: WARNING
+      languages: [javascript]
+      patterns:
+        - pattern: 'new DynamicTool({ name: $NAME, func: $FUNC })'
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: Dynamic tool registration exposes an application callback to model-selected agent execution, where prompt or retrieval data must not become an implicit authorization boundary.
+        severity_rationale: The pattern does not establish that the callback performs a side effect or that approval is absent.
+        fixtures:
+            positive: tests/fixtures/rules/core/javascript-ai-tool-dynamic-code/positive.js
+            negative: tests/fixtures/rules/core/javascript-ai-tool-dynamic-code/negative.js
+            expected_start_line: 2
+            expected_end_line: 2
     - id: caphe.javascript.injection.child-process-exec
       message: Child process exec invokes a shell; review the command data source.
       severity: WARNING

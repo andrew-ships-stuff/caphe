@@ -1,4 +1,22 @@
 rules:
+    - id: caphe.python.ai.tool-shell
+      message: A Python agent exposes tools with LangChain-style agent execution; require approval and bounded arguments.
+      severity: WARNING
+      languages: [python]
+      patterns:
+        - pattern: AgentExecutor.from_agent_and_tools(...)
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: Agent executors can dispatch model-selected tools, so tool boundaries and authorization must be enforced outside the model.
+        severity_rationale: The pattern does not prove that a tool performs a side effect or that approval is absent.
+        fixtures:
+            positive: tests/fixtures/rules/core/python-ai-tool-shell/positive.py
+            negative: tests/fixtures/rules/core/python-ai-tool-shell/negative.py
+            expected_start_line: 2
+            expected_end_line: 2
     - id: caphe.python.injection.eval
       message: Eval executes a Python expression; review the data source.
       severity: WARNING

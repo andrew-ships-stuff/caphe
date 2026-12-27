@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: MIT
+rules:
+  - id: caphe.solidity.ai.delegatecall
+    message: An AI-controlled contract may delegate arbitrary execution; restrict targets and caller policy.
+    severity: ERROR
+    languages: [solidity]
+    patterns:
+      - pattern: $TARGET.delegatecall($DATA)
+    metadata:
+      owner: Caphe
+      supported_engine: "2.2.0"
+      provenance: Original Caphe rule
+      license: MIT
+      rationale: Delegatecall executes target code in the caller's storage and authorization context, so model-derived targets or calldata can expand an agent's blockchain privileges.
+      severity_rationale: The pattern establishes a high-risk privileged execution primitive, but does not prove model control or that it is used by an AI agent.
+      fixtures:
+        positive: tests/fixtures/rules/core/solidity-ai-tool-delegatecall/positive.sol
+        negative: tests/fixtures/rules/core/solidity-ai-tool-delegatecall/negative.sol
+        expected_start_line: 5
+        expected_end_line: 5
