@@ -10,6 +10,7 @@ import re
 import sys
 
 LINK = re.compile(r'\[([^\]]*)\]\(([^)\s]+)((?:\s+"[^"]*")?)\)')
+SPECIAL_PAGES = {'home.md': 'Home', 'sidebar.md': '_Sidebar'}
 
 
 def page_name(rel):
@@ -34,7 +35,7 @@ def rewrite(text, rel, names):
         base = os.path.normpath(os.path.join(os.path.dirname(rel), path)).replace(os.sep, '/')
         if base not in names:
             return m.group(0)
-        dest = page_name(base)
+        dest = names[base]
         return f'[{label}]({dest}{("#" + frag) if frag else ""}{title})'
 
     return LINK.sub(repl, text)
@@ -52,36 +53,43 @@ def main():
                 rel = os.path.relpath(os.path.join(root, f), docs).replace(os.sep, '/')
                 rels.append(rel)
     rels.sort()
-    names = set(rels)
-
+    names = {}
     used = set()
     pages = []
+    for rel in sorted(rels, key=lambda path: path not in SPECIAL_PAGES):
+        name = SPECIAL_PAGES.get(rel, page_name(rel))
+        base_name = name
+        suffix = 2
+        while name in used:
+            name = f'{base_name}-{suffix}'
+            suffix += 1
+        used.add(name)
+        names[rel] = name
+
     for rel in rels:
         with open(os.path.join(docs, rel), encoding='utf-8') as fh:
             text = fh.read()
-        name = page_name(rel)
-        suffix = 2
-        while name in used:
-            name = f'{page_name(rel)}-{suffix}'
-            suffix += 1
-        used.add(name)
+        name = names[rel]
         with open(os.path.join(wiki, name + '.md'), 'w', encoding='utf-8') as fh:
             fh.write(rewrite(text, rel, names))
-        pages.append((rel, name, title_of(text, rel)))
+        if rel not in SPECIAL_PAGES:
+            pages.append((rel, name, title_of(text, rel)))
 
-    lines = ['# Caphe documentation', '']
-    last_dir = None
-    for rel, name, title in pages:
-        d = os.path.dirname(rel)
-        if d != last_dir:
-            if d:
-                lines.append(f'**{d}/**')
-            last_dir = d
-        indent = '  ' * (d.count('/') + 1 if d else 0)
-        lines.append(f'{indent}- [{title}]({name})')
-    lines.append('')
-    with open(os.path.join(wiki, 'Home.md'), 'w', encoding='utf-8') as fh:
-        fh.write('\n'.join(lines))
+    home_path = os.path.join(docs, 'home.md')
+    if not os.path.exists(home_path):
+        lines = ['# Caphe documentation', '']
+        last_dir = None
+        for rel, name, title in pages:
+            d = os.path.dirname(rel)
+            if d != last_dir:
+                if d:
+                    lines.append(f'**{d}/**')
+                last_dir = d
+            indent = '  ' * (d.count('/') + 1 if d else 0)
+            lines.append(f'{indent}- [{title}]({name})')
+        lines.append('')
+        with open(os.path.join(wiki, 'Home.md'), 'w', encoding='utf-8') as fh:
+            fh.write('\n'.join(lines))
 
     print(f'synced {len(pages)} pages to {wiki}/')
 

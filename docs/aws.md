@@ -81,9 +81,9 @@ policy enforcing CNI and confirm that the worker's deny-all policy is enforced.
 EFS mounts are performed by the node and do not require pod egress.
 
 Replace the filesystem ID in
-[`efs-storageclass.yaml`](../deployments/aws/eks/efs-storageclass.yaml), and
+[`efs-storageclass.yaml`](https://github.com/andrew-ships-stuff/caphe/blob/main/deployments/aws/eks/efs-storageclass.yaml), and
 replace the host and ACM certificate ARN in
-[`ingress.yaml`](../deployments/aws/eks/ingress.yaml). Create a Kubernetes Secret
+[`ingress.yaml`](https://github.com/andrew-ships-stuff/caphe/blob/main/deployments/aws/eks/ingress.yaml). Create a Kubernetes Secret
 from the credentials file, then install the chart with the supplied AWS values:
 
 ```bash
@@ -179,7 +179,7 @@ filesystem and ephemeral storage sized for scanner scratch files.
 
 Run the `caphe-grype-db-update` task once before submitting jobs and schedule
 it daily through EventBridge Scheduler. The
-[`grype-db-schedule.example.json`](../deployments/aws/ecs/grype-db-schedule.example.json)
+[`grype-db-schedule.example.json`](https://github.com/andrew-ships-stuff/caphe/blob/main/deployments/aws/ecs/grype-db-schedule.example.json)
 file is a Scheduler input template: replace its cluster, registered task
 definition, Scheduler role, subnet, and security group placeholders, then run
 `aws scheduler create-schedule --cli-input-json file://path/to/edited-schedule.json`.
