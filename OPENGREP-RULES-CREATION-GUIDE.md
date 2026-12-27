@@ -5,6 +5,7 @@ This is an operational handoff for maintaining Caphe's original, MIT-licensed ru
 ## Nonnegotiable boundaries
 
 - Write original Caphe rules. Do not fork, copy, translate, or bulk import `opengrep/opengrep-rules`; its archived rule text is Commons Clause restricted. The active Opengrep engine is a separate dependency and does not grant rights to rule text. Consider a third-party rule only after documenting that exact file's provenance, license, redistribution terms, and notices in a tracked review.
+- Fetching a third-party rule at runtime does not change its license or grant Caphe redistribution rights. A repository-level MIT label in an alternative rule collection is not enough: review every candidate file and its history before import. Until that review is recorded, leave third-party rules outside Caphe's embedded packs.
 - Preserve deterministic local execution. A rule must not invoke a shell, build script, network fetch, auto-fix, or other project code. The scanner adapter constructs a fixed argument array. Keep remote presets explicit and labeled unpinned.
 - A pattern match is an observation, not proof of attacker control or exploitability. Choose severity from what the pattern itself proves. Keep uncertain or noisy patterns in `experimental`; do not inflate the `core` rule count merely to look comprehensive.
 - Do not duplicate Gitleaks secret detection, Poutine or Zizmor workflow checks, or dependency advisory scanners.
