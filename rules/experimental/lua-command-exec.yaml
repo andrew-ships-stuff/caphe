@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: MIT
+rules:
+  - id: caphe.lua.injection.command-exec
+    message: A shell command is executed from Lua; review whether untrusted input can reach it.
+    severity: WARNING
+    languages: [lua]
+    patterns:
+      - pattern-either:
+          - pattern: os.execute($CMD)
+          - pattern: io.popen($CMD, ...)
+    metadata:
+      owner: Caphe
+      supported_engine: "2.2.0"
+      provenance: Original Caphe rule
+      license: MIT
+      rationale: os.execute and io.popen pass command text to a shell.
+      severity_rationale: The pattern does not establish attacker control.
+      fixtures:
+        positive: tests/fixtures/rules/experimental/lua-command-exec/positive.lua
+        negative: tests/fixtures/rules/experimental/lua-command-exec/negative.lua
+        expected_start_line: 3
+        expected_end_line: 3

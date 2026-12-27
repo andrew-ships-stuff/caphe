@@ -11,8 +11,8 @@
     {
       "name": "experimental",
       "version": "1.1.0",
-      "digest": "sha256:df40251a895321da34aac6dbe34d7d3c189873ce9b05d0abd54544b1c24e26ab",
-      "ruleCount": 1,
+      "digest": "sha256:667e289b630563c0bc7a5b60385315cc747b0798184edfa335816b382b7f31bc",
+      "ruleCount": 15,
       "engineVersion": "2.2.0"
     },
     {

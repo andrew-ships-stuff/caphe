@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: MIT
+rules:
+  - id: caphe.javascript.crypto.weak-hash
+    message: A broken hash function is used; review whether it protects anything security-relevant.
+    severity: WARNING
+    languages: [javascript]
+    patterns:
+      - pattern: crypto.createHash($ALG)
+      - metavariable-regex:
+          metavariable: $ALG
+          regex: '^"?(md5|sha1|MD5|SHA-?1)"?$'
+    metadata:
+      owner: Caphe
+      supported_engine: "2.2.0"
+      provenance: Original Caphe rule
+      license: MIT
+      rationale: MD5 and SHA-1 are collision-broken and unsuitable for security purposes.
+      severity_rationale: They may still be used for checksums or non-security identifiers.
+      fixtures:
+        positive: tests/fixtures/rules/experimental/javascript-weak-hash/positive.js
+        negative: tests/fixtures/rules/experimental/javascript-weak-hash/negative.js
+        expected_start_line: 4
+        expected_end_line: 4

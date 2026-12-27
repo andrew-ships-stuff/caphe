@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: MIT
+rules:
+  - id: caphe.vb.injection.shell-call
+    message: A program is started from Visual Basic; review whether untrusted input can reach the command.
+    severity: WARNING
+    languages: [vb]
+    patterns:
+      - pattern: Shell($CMD)
+    metadata:
+      owner: Caphe
+      supported_engine: "2.2.0"
+      provenance: Original Caphe rule
+      license: MIT
+      rationale: Shell starts an external program from command text.
+      severity_rationale: The pattern does not establish attacker control.
+      fixtures:
+        positive: tests/fixtures/rules/experimental/vb-shell-call/positive.vb
+        negative: tests/fixtures/rules/experimental/vb-shell-call/negative.vb
+        expected_start_line: 3
+        expected_end_line: 3

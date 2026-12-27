@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: MIT
+rules:
+  - id: caphe.crystal.injection.system-call
+    message: A subprocess is started from Crystal; review whether untrusted input can reach the command.
+    severity: WARNING
+    languages: [crystal]
+    patterns:
+      - pattern: system($CMD)
+    metadata:
+      owner: Caphe
+      supported_engine: "2.2.0"
+      provenance: Original Caphe rule
+      license: MIT
+      rationale: Kernel#system passes command text to the operating system or a shell.
+      severity_rationale: The pattern does not establish attacker control.
+      fixtures:
+        positive: tests/fixtures/rules/experimental/crystal-system-call/positive.cr
+        negative: tests/fixtures/rules/experimental/crystal-system-call/negative.cr
+        expected_start_line: 2
+        expected_end_line: 2

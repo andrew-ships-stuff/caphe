@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: MIT
+rules:
+  - id: caphe.bash.injection.eval
+    message: Eval re-parses a shell variable as code; review the data source.
+    severity: WARNING
+    languages: [bash]
+    patterns:
+      - pattern-either:
+          - pattern: 'eval "$CMD"'
+          - pattern: 'eval $CMD'
+    metadata:
+      owner: Caphe
+      supported_engine: "2.2.0"
+      provenance: Original Caphe rule
+      license: MIT
+      rationale: Eval interprets the expanded value as shell code, including metacharacters.
+      severity_rationale: The value may be a fixed trusted constant.
+      fixtures:
+        positive: tests/fixtures/rules/experimental/bash-eval/positive.sh
+        negative: tests/fixtures/rules/experimental/bash-eval/negative.sh
+        expected_start_line: 2
+        expected_end_line: 2

@@ -1,0 +1,24 @@
+# SPDX-License-Identifier: MIT
+rules:
+  - id: caphe.bash.injection.pipe-to-shell
+    message: Downloaded content is piped into a shell; review what is executed.
+    severity: WARNING
+    languages: [bash]
+    patterns:
+      - pattern-either:
+          - pattern: 'curl ... | sh'
+          - pattern: 'curl ... | bash'
+          - pattern: 'wget ... | sh'
+          - pattern: 'wget ... | bash'
+    metadata:
+      owner: Caphe
+      supported_engine: "2.2.0"
+      provenance: Original Caphe rule
+      license: MIT
+      rationale: Piping remote content into a shell executes whatever the endpoint serves.
+      severity_rationale: The source may be trusted and pinned; the pattern shows the execution shape.
+      fixtures:
+        positive: tests/fixtures/rules/experimental/bash-pipe-to-shell/positive.sh
+        negative: tests/fixtures/rules/experimental/bash-pipe-to-shell/negative.sh
+        expected_start_line: 2
+        expected_end_line: 2

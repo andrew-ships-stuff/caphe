@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: MIT
+rules:
+  - id: caphe.c.memory.unsafe-string-copy
+    message: An unbounded string copy can overflow the destination buffer.
+    severity: WARNING
+    languages: [c]
+    patterns:
+      - pattern-either:
+          - pattern: gets($BUF)
+          - pattern: strcpy($DST, $SRC)
+          - pattern: strcat($DST, $SRC)
+    metadata:
+      owner: Caphe
+      supported_engine: "2.2.0"
+      provenance: Original Caphe rule
+      license: MIT
+      rationale: These functions copy without bounds checking; gets has no bounds argument at all.
+      severity_rationale: Some uses may have provably bounded lengths, which the pattern cannot see.
+      fixtures:
+        positive: tests/fixtures/rules/experimental/c-unsafe-string-copy/positive.c
+        negative: tests/fixtures/rules/experimental/c-unsafe-string-copy/negative.c
+        expected_start_line: 4
+        expected_end_line: 4
