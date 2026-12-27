@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: MIT
+rules:
+  - id: caphe.python.ai.output-ssrf
+    message: Model-labeled text selects an HTTP request destination; validate destinations to prevent SSRF.
+    severity: WARNING
+    languages: [python]
+    patterns:
+      - pattern-either:
+          - pattern: requests.get($URL, ...)
+          - pattern: requests.post($URL, ...)
+          - pattern: httpx.get($URL, ...)
+      - metavariable-regex:
+          metavariable: $URL
+          regex: (?i).*(llm|model|completion|generated|ai[_-]?output|ai[_-]?response|ai[_-]?result|agent[_-]?output|agent[_-]?response).*
+    metadata:
+      owner: Caphe
+      supported_engine: "2.2.0"
+      provenance: Original Caphe rule
+      license: MIT
+      rationale: Agent- or model-selected URLs can target internal services unless destinations are independently constrained.
+      severity_rationale: Variable naming is only a source heuristic; network reachability and destination validation are not established.
+      fixtures:
+        positive: tests/fixtures/rules/core/python-ai-output-ssrf/positive.py
+        negative: tests/fixtures/rules/core/python-ai-output-ssrf/negative.py
+        expected_start_line: 2
+        expected_end_line: 2

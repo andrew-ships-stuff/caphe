@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: MIT
+rules:
+  - id: caphe.php.ai.output-include
+    message: Model-labeled text is used as an include path; review for local file inclusion and code execution.
+    severity: WARNING
+    languages: [php]
+    patterns:
+      - pattern-either:
+          - pattern: include($PATH)
+          - pattern: require($PATH)
+          - pattern: include_once($PATH)
+          - pattern: require_once($PATH)
+      - metavariable-regex:
+          metavariable: $PATH
+          regex: (?i).*(llm|model|completion|generated|ai[_-]?output|ai[_-]?response|ai[_-]?result|agent[_-]?output|agent[_-]?response).*
+    metadata:
+      owner: Caphe
+      supported_engine: "2.2.0"
+      provenance: Original Caphe rule
+      license: MIT
+      rationale: PHP include operations interpret the selected file as code.
+      severity_rationale: Variable naming is only a source heuristic; path validation and attacker control are not established.
+      fixtures:
+        positive: tests/fixtures/rules/core/php-ai-output-include/positive.php
+        negative: tests/fixtures/rules/core/php-ai-output-include/negative.php
+        expected_start_line: 3
+        expected_end_line: 3

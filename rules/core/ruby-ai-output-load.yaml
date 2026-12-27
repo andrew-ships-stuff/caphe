@@ -1,0 +1,25 @@
+# SPDX-License-Identifier: MIT
+rules:
+  - id: caphe.ruby.ai.output-load
+    message: Model-labeled text selects a Ruby file for evaluation; review for untrusted code execution.
+    severity: WARNING
+    languages: [ruby]
+    patterns:
+      - pattern-either:
+          - pattern: load($PATH)
+          - pattern: require($PATH)
+      - metavariable-regex:
+          metavariable: $PATH
+          regex: (?i).*(llm|model|completion|generated|ai[_-]?output|ai[_-]?response|ai[_-]?result|agent[_-]?output|agent[_-]?response).*
+    metadata:
+      owner: Caphe
+      supported_engine: "2.2.0"
+      provenance: Original Caphe rule
+      license: MIT
+      rationale: Ruby loads and evaluates code from the selected file.
+      severity_rationale: Variable naming is only a source heuristic; path validation and attacker control are not established.
+      fixtures:
+        positive: tests/fixtures/rules/core/ruby-ai-output-load/positive.rb
+        negative: tests/fixtures/rules/core/ruby-ai-output-load/negative.rb
+        expected_start_line: 2
+        expected_end_line: 2

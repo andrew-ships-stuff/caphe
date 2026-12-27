@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: MIT
+rules:
+  - id: caphe.python.ai.langgraph-checkpoint-serializer
+    message: LangGraph's JsonPlusSerializer is in use; verify a patched checkpoint package and trusted checkpoint inputs.
+    severity: INFO
+    languages: [python]
+    patterns:
+      - pattern: JsonPlusSerializer(...)
+    metadata:
+      owner: Caphe
+      supported_engine: "2.2.0"
+      provenance: Original Caphe rule
+      license: MIT
+      rationale: Older LangGraph checkpoint releases could execute code while deserializing crafted JSON-mode checkpoint payloads.
+      severity_rationale: This is a package-use indicator; version scanning and checkpoint input provenance determine exposure.
+      fixtures:
+        positive: tests/fixtures/rules/core/python-ai-langgraph-checkpoint/positive.py
+        negative: tests/fixtures/rules/core/python-ai-langgraph-checkpoint/negative.py
+        expected_start_line: 2
+        expected_end_line: 2

@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: MIT
+rules:
+  - id: caphe.python.ai.model-remote-code
+    message: A pretrained model enables remote custom code; verify the repository and pin its provenance.
+    severity: WARNING
+    languages: [python]
+    patterns:
+      - pattern: $MODEL.from_pretrained(..., trust_remote_code=True, ...)
+    metadata:
+      owner: Caphe
+      supported_engine: "2.2.0"
+      provenance: Original Caphe rule
+      license: MIT
+      rationale: Enabling remote model code allows repository-provided Python code to execute during model loading.
+      severity_rationale: The pattern does not establish which repository or revision is loaded.
+      fixtures:
+        positive: tests/fixtures/rules/core/python-ai-model-remote-code/positive.py
+        negative: tests/fixtures/rules/core/python-ai-model-remote-code/negative.py
+        expected_start_line: 2
+        expected_end_line: 2

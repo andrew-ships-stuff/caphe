@@ -1,4 +1,164 @@
 rules:
+    - id: caphe.python.ai.agent-python-repl
+      message: An agent is given a Python REPL tool; review its permissions, isolation, and human approval controls.
+      severity: WARNING
+      languages: [python]
+      patterns:
+        - pattern-either:
+            - pattern: PythonREPLTool(...)
+            - pattern: create_python_agent(..., allow_dangerous_code=True, ...)
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: A Python REPL grants an agent open-ended code execution rather than a narrowly scoped tool capability.
+        severity_rationale: The pattern does not show reachability, sandbox strength, or approval requirements.
+        fixtures:
+            positive: tests/fixtures/rules/core/python-ai-agent-repl/positive.py
+            negative: tests/fixtures/rules/core/python-ai-agent-repl/negative.py
+            expected_start_line: 2
+            expected_end_line: 2
+    - id: caphe.python.ai.langchain-secrets-from-env
+      message: LangChain deserialization is allowed to resolve secrets from the environment; review the data trust boundary.
+      severity: WARNING
+      languages: [python]
+      patterns:
+        - pattern: loads($DATA, ..., secrets_from_env=True, ...)
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: LangChain serialization injection can turn attacker-controlled serialized secret references into environment values.
+        severity_rationale: The pattern does not establish the LangChain version or whether serialized input is untrusted.
+        fixtures:
+            positive: tests/fixtures/rules/core/python-ai-langchain-secrets/positive.py
+            negative: tests/fixtures/rules/core/python-ai-langchain-secrets/negative.py
+            expected_start_line: 2
+            expected_end_line: 2
+    - id: caphe.python.ai.langgraph-checkpoint-serializer
+      message: LangGraph's JsonPlusSerializer is in use; verify a patched checkpoint package and trusted checkpoint inputs.
+      severity: INFO
+      languages: [python]
+      patterns:
+        - pattern: JsonPlusSerializer(...)
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: Older LangGraph checkpoint releases could execute code while deserializing crafted JSON-mode checkpoint payloads.
+        severity_rationale: This is a package-use indicator; version scanning and checkpoint input provenance determine exposure.
+        fixtures:
+            positive: tests/fixtures/rules/core/python-ai-langgraph-checkpoint/positive.py
+            negative: tests/fixtures/rules/core/python-ai-langgraph-checkpoint/negative.py
+            expected_start_line: 2
+            expected_end_line: 2
+    - id: caphe.python.ai.model-pickle-load
+      message: A model checkpoint is loaded with pickle deserialization enabled; review its provenance.
+      severity: WARNING
+      languages: [python]
+      patterns:
+        - pattern: torch.load($PATH, ..., weights_only=False, ...)
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: A checkpoint loaded through pickle can execute attacker-controlled reconstruction code.
+        severity_rationale: The pattern does not establish whether the checkpoint is trusted or attacker-controlled.
+        fixtures:
+            positive: tests/fixtures/rules/core/python-ai-model-pickle-load/positive.py
+            negative: tests/fixtures/rules/core/python-ai-model-pickle-load/negative.py
+            expected_start_line: 2
+            expected_end_line: 2
+    - id: caphe.python.ai.model-remote-code
+      message: A pretrained model enables remote custom code; verify the repository and pin its provenance.
+      severity: WARNING
+      languages: [python]
+      patterns:
+        - pattern: $MODEL.from_pretrained(..., trust_remote_code=True, ...)
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: Enabling remote model code allows repository-provided Python code to execute during model loading.
+        severity_rationale: The pattern does not establish which repository or revision is loaded.
+        fixtures:
+            positive: tests/fixtures/rules/core/python-ai-model-remote-code/positive.py
+            negative: tests/fixtures/rules/core/python-ai-model-remote-code/negative.py
+            expected_start_line: 2
+            expected_end_line: 2
+    - id: caphe.python.ai.output-exec
+      message: Model-labeled text reaches exec; review whether generated content can execute code.
+      severity: WARNING
+      languages: [python]
+      patterns:
+        - pattern: exec($OUTPUT)
+        - metavariable-regex:
+            metavariable: $OUTPUT
+            regex: (?i).*(llm|model|completion|generated|ai[_-]?output|ai[_-]?response|ai[_-]?result|agent[_-]?output|agent[_-]?response).*
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: Model output can be steered by user or retrieved content and must not be treated as executable code.
+        severity_rationale: Variable naming is only a source heuristic; dataflow and attacker control are not established.
+        fixtures:
+            positive: tests/fixtures/rules/core/python-ai-output-exec/positive.py
+            negative: tests/fixtures/rules/core/python-ai-output-exec/negative.py
+            expected_start_line: 2
+            expected_end_line: 2
+    - id: caphe.python.ai.output-html-trust
+      message: Model-labeled text is marked safe for HTML rendering; use context-aware output encoding.
+      severity: WARNING
+      languages: [python]
+      patterns:
+        - pattern-either:
+            - pattern: mark_safe($OUTPUT)
+            - pattern: Markup($OUTPUT)
+        - metavariable-regex:
+            metavariable: $OUTPUT
+            regex: (?i).*(llm|model|completion|generated|ai[_-]?output|ai[_-]?response|ai[_-]?result|agent[_-]?output|agent[_-]?response).*
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: These APIs mark a string as trusted HTML and can disable normal template escaping.
+        severity_rationale: Variable naming is only a source heuristic; render context and attacker control are not established.
+        fixtures:
+            positive: tests/fixtures/rules/core/python-ai-output-html-trust/positive.py
+            negative: tests/fixtures/rules/core/python-ai-output-html-trust/negative.py
+            expected_start_line: 2
+            expected_end_line: 2
+    - id: caphe.python.ai.output-ssrf
+      message: Model-labeled text selects an HTTP request destination; validate destinations to prevent SSRF.
+      severity: WARNING
+      languages: [python]
+      patterns:
+        - pattern-either:
+            - pattern: requests.get($URL, ...)
+            - pattern: requests.post($URL, ...)
+            - pattern: httpx.get($URL, ...)
+        - metavariable-regex:
+            metavariable: $URL
+            regex: (?i).*(llm|model|completion|generated|ai[_-]?output|ai[_-]?response|ai[_-]?result|agent[_-]?output|agent[_-]?response).*
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: Agent- or model-selected URLs can target internal services unless destinations are independently constrained.
+        severity_rationale: Variable naming is only a source heuristic; network reachability and destination validation are not established.
+        fixtures:
+            positive: tests/fixtures/rules/core/python-ai-output-ssrf/positive.py
+            negative: tests/fixtures/rules/core/python-ai-output-ssrf/negative.py
+            expected_start_line: 2
+            expected_end_line: 2
     - id: caphe.python.injection.eval
       message: Eval executes a Python expression; review the data source.
       severity: WARNING

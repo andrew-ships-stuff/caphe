@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: MIT
+rules:
+  - id: caphe.python.ai.model-pickle-load
+    message: A model checkpoint is loaded with pickle deserialization enabled; review its provenance.
+    severity: WARNING
+    languages: [python]
+    patterns:
+      - pattern: torch.load($PATH, ..., weights_only=False, ...)
+    metadata:
+      owner: Caphe
+      supported_engine: "2.2.0"
+      provenance: Original Caphe rule
+      license: MIT
+      rationale: A checkpoint loaded through pickle can execute attacker-controlled reconstruction code.
+      severity_rationale: The pattern does not establish whether the checkpoint is trusted or attacker-controlled.
+      fixtures:
+        positive: tests/fixtures/rules/core/python-ai-model-pickle-load/positive.py
+        negative: tests/fixtures/rules/core/python-ai-model-pickle-load/negative.py
+        expected_start_line: 2
+        expected_end_line: 2
