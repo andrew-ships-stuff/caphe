@@ -37,6 +37,44 @@ rules:
             negative: tests/fixtures/rules/core/go-sql-query-concat/negative.go
             expected_start_line: 5
             expected_end_line: 5
+    - id: caphe.go.sql.query-sprintf
+      message: Query text is built with fmt.Sprintf; review input and use parameters.
+      severity: WARNING
+      languages: [go]
+      patterns:
+        - pattern-either:
+            - pattern: $DB.Query(fmt.Sprintf($FMT, ...))
+            - pattern: $DB.Exec(fmt.Sprintf($FMT, ...))
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: Formatting values into query text bypasses parameter binding.
+        severity_rationale: The pattern does not prove either operand is untrusted.
+        fixtures:
+            positive: tests/fixtures/rules/core/go-sql-query-sprintf/positive.go
+            negative: tests/fixtures/rules/core/go-sql-query-sprintf/negative.go
+            expected_start_line: 9
+            expected_end_line: 9
+    - id: caphe.go.injection.template-html
+      message: A string is marked as trusted HTML; review whether it can contain untrusted input.
+      severity: WARNING
+      languages: [go]
+      patterns:
+        - pattern: template.HTML($X)
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: html/template renders template.HTML content without escaping.
+        severity_rationale: The wrapped value may be a fixed trusted constant.
+        fixtures:
+            positive: tests/fixtures/rules/core/go-template-html/positive.go
+            negative: tests/fixtures/rules/core/go-template-html/negative.go
+            expected_start_line: 6
+            expected_end_line: 6
     - id: caphe.go.tls-verification-disabled
       message: TLS certificate verification is disabled for this client.
       severity: ERROR

@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: MIT
+rules:
+  - id: caphe.python.tls.request-verify-false
+    message: TLS certificate verification is disabled for this request.
+    severity: ERROR
+    languages: [python]
+    patterns:
+      - pattern: $FN($URL, verify=False)
+    metadata:
+      owner: Caphe
+      supported_engine: "2.2.0"
+      provenance: Original Caphe rule
+      license: MIT
+      rationale: verify=False disables certificate and hostname checks for the call.
+      severity_rationale: The call itself removes a transport security check, though exploitability depends on use.
+      fixtures:
+        positive: tests/fixtures/rules/core/python-request-verify-false/positive.py
+        negative: tests/fixtures/rules/core/python-request-verify-false/negative.py
+        expected_start_line: 5
+        expected_end_line: 5

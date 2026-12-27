@@ -1,0 +1,25 @@
+# SPDX-License-Identifier: MIT
+rules:
+  - id: caphe.javascript.injection.shell-spawn
+    message: A child process is started through a shell; review the command data source.
+    severity: WARNING
+    languages: [javascript]
+    patterns:
+      - pattern-either:
+          - pattern: 'spawn($CMD, { shell: true })'
+          - pattern: 'spawn($CMD, $ARGS, { shell: true })'
+          - pattern: execSync($CMD)
+          - pattern: $CP.execSync($CMD)
+          - pattern: child_process.execSync($CMD)
+    metadata:
+      owner: Caphe
+      supported_engine: "2.2.0"
+      provenance: Original Caphe rule
+      license: MIT
+      rationale: Shell execution interprets metacharacters in the command text.
+      severity_rationale: The pattern does not prove attacker control.
+      fixtures:
+        positive: tests/fixtures/rules/core/javascript-shell-spawn/positive.js
+        negative: tests/fixtures/rules/core/javascript-shell-spawn/negative.js
+        expected_start_line: 4
+        expected_end_line: 4

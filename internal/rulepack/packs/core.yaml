@@ -37,6 +37,44 @@ rules:
             negative: tests/fixtures/rules/core/go-sql-query-concat/negative.go
             expected_start_line: 5
             expected_end_line: 5
+    - id: caphe.go.sql.query-sprintf
+      message: Query text is built with fmt.Sprintf; review input and use parameters.
+      severity: WARNING
+      languages: [go]
+      patterns:
+        - pattern-either:
+            - pattern: $DB.Query(fmt.Sprintf($FMT, ...))
+            - pattern: $DB.Exec(fmt.Sprintf($FMT, ...))
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: Formatting values into query text bypasses parameter binding.
+        severity_rationale: The pattern does not prove either operand is untrusted.
+        fixtures:
+            positive: tests/fixtures/rules/core/go-sql-query-sprintf/positive.go
+            negative: tests/fixtures/rules/core/go-sql-query-sprintf/negative.go
+            expected_start_line: 9
+            expected_end_line: 9
+    - id: caphe.go.injection.template-html
+      message: A string is marked as trusted HTML; review whether it can contain untrusted input.
+      severity: WARNING
+      languages: [go]
+      patterns:
+        - pattern: template.HTML($X)
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: html/template renders template.HTML content without escaping.
+        severity_rationale: The wrapped value may be a fixed trusted constant.
+        fixtures:
+            positive: tests/fixtures/rules/core/go-template-html/positive.go
+            negative: tests/fixtures/rules/core/go-template-html/negative.go
+            expected_start_line: 6
+            expected_end_line: 6
     - id: caphe.go.tls-verification-disabled
       message: TLS certificate verification is disabled for this client.
       severity: ERROR
@@ -91,6 +129,29 @@ rules:
             negative: tests/fixtures/rules/core/javascript-eval/negative.js
             expected_start_line: 1
             expected_end_line: 1
+    - id: caphe.javascript.injection.shell-spawn
+      message: A child process is started through a shell; review the command data source.
+      severity: WARNING
+      languages: [javascript]
+      patterns:
+        - pattern-either:
+            - pattern: 'spawn($CMD, { shell: true })'
+            - pattern: 'spawn($CMD, $ARGS, { shell: true })'
+            - pattern: execSync($CMD)
+            - pattern: $CP.execSync($CMD)
+            - pattern: child_process.execSync($CMD)
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: Shell execution interprets metacharacters in the command text.
+        severity_rationale: The pattern does not prove attacker control.
+        fixtures:
+            positive: tests/fixtures/rules/core/javascript-shell-spawn/positive.js
+            negative: tests/fixtures/rules/core/javascript-shell-spawn/negative.js
+            expected_start_line: 4
+            expected_end_line: 4
     - id: caphe.javascript.tls-verification-disabled
       message: TLS certificate verification is disabled in these options.
       severity: WARNING
@@ -129,6 +190,24 @@ rules:
             negative: tests/fixtures/rules/core/python-eval/negative.py
             expected_start_line: 2
             expected_end_line: 2
+    - id: caphe.python.tempfile.insecure-mktemp
+      message: A temporary file name is generated without creating the file, leaving a race window.
+      severity: WARNING
+      languages: [python]
+      patterns:
+        - pattern: tempfile.mktemp(...)
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: The returned path can be created by another process before it is used.
+        severity_rationale: The pattern does not establish that the path is later used unsafely.
+        fixtures:
+            positive: tests/fixtures/rules/core/python-insecure-mktemp/positive.py
+            negative: tests/fixtures/rules/core/python-insecure-mktemp/negative.py
+            expected_start_line: 5
+            expected_end_line: 5
     - id: caphe.python.deserialization.pickle-loads
       message: Pickle deserialization can execute code; review the origin of these bytes.
       severity: WARNING
@@ -165,6 +244,24 @@ rules:
             negative: tests/fixtures/rules/core/python-request-path-join-open/negative.py
             expected_start_line: 5
             expected_end_line: 5
+    - id: caphe.python.tls.request-verify-false
+      message: TLS certificate verification is disabled for this request.
+      severity: ERROR
+      languages: [python]
+      patterns:
+        - pattern: $FN($URL, verify=False)
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: verify=False disables certificate and hostname checks for the call.
+        severity_rationale: The call itself removes a transport security check, though exploitability depends on use.
+        fixtures:
+            positive: tests/fixtures/rules/core/python-request-verify-false/positive.py
+            negative: tests/fixtures/rules/core/python-request-verify-false/negative.py
+            expected_start_line: 5
+            expected_end_line: 5
     - id: caphe.python.shell-command
       message: A subprocess runs through a shell; review whether untrusted input can reach the command.
       severity: WARNING
@@ -183,6 +280,45 @@ rules:
             negative: tests/fixtures/rules/core/python-shell-command/negative.py
             expected_start_line: 3
             expected_end_line: 3
+    - id: caphe.python.sql.query-format
+      message: Query text is built with string formatting; review input and use parameters.
+      severity: WARNING
+      languages: [python]
+      patterns:
+        - pattern-either:
+            - pattern: $CURSOR.execute(f"...")
+            - pattern: $CURSOR.execute($Q % $A)
+            - pattern: $CURSOR.execute($Q.format($A))
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: Interpolated or formatted query text bypasses parameter binding.
+        severity_rationale: The pattern does not prove the interpolated value is untrusted.
+        fixtures:
+            positive: tests/fixtures/rules/core/python-sql-query-format/positive.py
+            negative: tests/fixtures/rules/core/python-sql-query-format/negative.py
+            expected_start_line: 2
+            expected_end_line: 2
+    - id: caphe.python.tls.unverified-ssl-context
+      message: An SSL context that skips certificate verification is created.
+      severity: ERROR
+      languages: [python]
+      patterns:
+        - pattern: ssl._create_unverified_context(...)
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: This helper returns a context with certificate verification disabled.
+        severity_rationale: The context itself removes a transport security check, though exploitability depends on use.
+        fixtures:
+            positive: tests/fixtures/rules/core/python-unverified-ssl-context/positive.py
+            negative: tests/fixtures/rules/core/python-unverified-ssl-context/negative.py
+            expected_start_line: 6
+            expected_end_line: 6
     - id: caphe.typescript.tls-verification-disabled
       message: TLS certificate verification is disabled in these options.
       severity: WARNING

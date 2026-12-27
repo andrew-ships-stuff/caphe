@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: MIT
+rules:
+  - id: caphe.python.tls.unverified-ssl-context
+    message: An SSL context that skips certificate verification is created.
+    severity: ERROR
+    languages: [python]
+    patterns:
+      - pattern: ssl._create_unverified_context(...)
+    metadata:
+      owner: Caphe
+      supported_engine: "2.2.0"
+      provenance: Original Caphe rule
+      license: MIT
+      rationale: This helper returns a context with certificate verification disabled.
+      severity_rationale: The context itself removes a transport security check, though exploitability depends on use.
+      fixtures:
+        positive: tests/fixtures/rules/core/python-unverified-ssl-context/positive.py
+        negative: tests/fixtures/rules/core/python-unverified-ssl-context/negative.py
+        expected_start_line: 6
+        expected_end_line: 6
