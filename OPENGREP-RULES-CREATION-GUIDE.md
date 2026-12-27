@@ -21,7 +21,7 @@ This is an operational handoff for maintaining Caphe's original, MIT-licensed ru
 - `scripts/build-rulepacks/`: deterministic source validator and pack generator.
 - `internal/rulepack/packs/`: generated canonical YAML and `manifest.json`; these bytes are embedded in ordinary and standalone binaries.
 
-The initial pack version is `1.0.0`, built for pinned Opengrep `2.2.0`. The core pack has 11 rules: Go 3, Python 4, JavaScript 3, and TypeScript 1. Infrastructure has two rules (Terraform `.tf` and Dockerfile); experimental has one Python rule. The regression corpus is four files with six expected core findings. These are fixture-backed observations, not broad language coverage or a measured production false-positive rate. Read the current manifest before quoting a digest or count; these values change when rules change.
+The current pack version is `1.1.0`, built for pinned Opengrep `2.2.0`. The core pack has 48 rules across Go, Python, JavaScript, TypeScript, Java, Kotlin, Scala, Rust, C, C++, C#, PHP, Ruby, and Solidity. Infrastructure has 11 rules (Terraform `.tf`/`.hcl`, Dockerfile, Kubernetes YAML); experimental has 15 rules. The regression corpus is four files with six expected core findings. These are fixture-backed observations, not broad language coverage or a measured production false-positive rate. Read the current manifest before quoting a digest or count; these values change when rules change.
 
 ## One rule at a time
 
@@ -31,7 +31,7 @@ The initial pack version is `1.0.0`, built for pinned Opengrep `2.2.0`. The core
 4. Generate packs from the repository root with `go run ./scripts/build-rulepacks`. Inspect the source and generated diff. Confirm the intended pack contains the rule and that `core` did not change for an optional rule. Bump the semantic pack version for behavioral changes and update release/upgrade notes.
 5. Run the pinned real-engine test. It checks exact IDs, paths, start/end lines, positive findings, negative non-findings, scanned-file count, zero errors, and zero skipped rules. Fix either the rule or fixture when it fails; do not weaken the assertion to accept an incomplete scan.
 6. Run the fixed regression corpus. Compare finding IDs/count and runtime to the documented baseline. The initial macOS arm64 reference is about 0.19 seconds wall time and 90.5 MB peak resident memory for four synthetic files; it is not a cross-platform guarantee. Investigate meaningful increases before promotion.
-7. Update `rules/README.md`, `docs/standalone-rules.md`, `docs/rules-contributing.md`, the website coverage page, and upgrade guidance when claims or defaults change. Explicitly say which languages, file types, APIs, and risk classes have fixtures. Do not claim coverage for Rust, JVM, C#, PHP, or `.tofu` without new tested rules.
+7. Update `rules/README.md`, `docs/standalone-rules.md`, `docs/rules-contributing.md`, the website coverage page, and upgrade guidance when claims or defaults change. Explicitly say which languages, file types, APIs, and risk classes have fixtures. Do not claim coverage for a language or file type, including OpenTofu `.tofu`, without new tested rules.
 
 ## Exact validation commands
 
