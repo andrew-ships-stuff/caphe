@@ -6,9 +6,10 @@
 
 `scripts/sync-docs-to-wiki.py` flattens the `docs/` tree into wiki working-copy pages:
 
-- Each `docs/<name>.md` becomes wiki page `<name>`. Nested directories become hyphenated page names (`guides/deep.md` → `guides-deep`), because GitHub wikis have no folders.
+- Each regular `docs/<name>.md` becomes wiki page `<name>`. Nested directories become hyphenated page names (`guides/deep.md` → `guides-deep`), because GitHub wikis have no folders.
 - Relative links between `docs/` pages are rewritten to the flattened wiki page names, including fragments. External absolute URLs and in-page anchors are left untouched, so documentation should link other docs with relative `.md` paths and everything else with absolute URLs.
-- `Home.md` is regenerated as a table of contents with each page's first-level heading.
+- `docs/home.md` becomes the wiki `Home.md` landing page, and `docs/sidebar.md` becomes the wiki-wide `_Sidebar.md`. Both are ordinary Markdown sources; links to other docs are rewritten like links on every other page.
+- If `docs/home.md` is absent, `Home.md` falls back to a generated table of contents using each page's first-level heading.
 
 The wiki is fully replaced on every sync: pages that exist only on the wiki, including a hand-written `Home.md`, are deleted. Anything worth keeping must live in `docs/` first.
 
