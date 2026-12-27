@@ -1,1 +1,1 @@
-Generated release inputs go here. Only rules.yaml is tracked.
+Generated release inputs go here. Rules are embedded from internal/rulepack in both ordinary and standalone binaries.

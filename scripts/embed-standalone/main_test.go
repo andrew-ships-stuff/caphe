@@ -2,85 +2,41 @@ package main
 
 import (
 	"encoding/json"
-	"os"
-	"os/exec"
-	"path/filepath"
 	"regexp"
-	"sort"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/andrew-ships-stuff/caphe/internal/inference"
-	"gopkg.in/yaml.v3"
+	"github.com/andrew-ships-stuff/caphe/internal/rulepack"
 )
 
 func TestStandaloneRulePack(t *testing.T) {
-	rulesPath := filepath.Join("..", "..", "internal", "standalone", "payload", "rules.yaml")
-	data, err := os.ReadFile(rulesPath)
+	core, err := rulepack.Resolve("caphe:rules-core")
 	if err != nil {
 		t.Fatal(err)
 	}
-	var pack struct {
-		Rules []struct {
-			ID        string   `yaml:"id"`
-			Languages []string `yaml:"languages"`
-		} `yaml:"rules"`
+	got := ruleAsset{asset: asset{Version: core.Version, URL: "caphe:rules-core", SHA256: strings.TrimPrefix(core.Digest, "sha256:"), Name: "core.yaml"}, RuleCount: core.RuleCount, EngineVersion: core.EngineVersion}
+	if got.SHA256 == "" || got.RuleCount == 0 || got.EngineVersion != "2.2.0" || got.URL != "caphe:rules-core" {
+		t.Fatalf("invalid standalone core manifest: %+v", got)
 	}
-	if err := yaml.Unmarshal(data, &pack); err != nil {
-		t.Fatal(err)
-	}
-	if len(pack.Rules) != 4 {
-		t.Fatalf("expected four reviewed rules, got %d", len(pack.Rules))
-	}
-	seen := map[string]bool{}
-	for _, rule := range pack.Rules {
-		if !strings.HasPrefix(rule.ID, "caphe.") || len(rule.Languages) != 1 || seen[rule.ID] {
-			t.Fatalf("invalid or duplicate standalone rule: %+v", rule)
-		}
-		seen[rule.ID] = true
-	}
-	bin := os.Getenv("CAPHE_TEST_OPENGREP_BIN")
-	if bin == "" {
-		t.Skip("set CAPHE_TEST_OPENGREP_BIN to the pinned Opengrep 2.2.0 binary for fixture verification")
-	}
-	version, err := exec.Command(bin, "--version").Output()
-	if err != nil || strings.TrimSpace(string(version)) != "2.2.0" {
-		t.Fatalf("rule fixtures require pinned Opengrep 2.2.0: version=%q err=%v", version, err)
-	}
-	fixtureDir := filepath.Join("..", "..", "tests", "fixtures", "standalone-rules")
-	output, err := exec.Command(bin, "scan", "--json", "--no-git-ignore", "--config", rulesPath, fixtureDir).Output()
+	encoded, err := json.Marshal(bundle{Rules: got})
 	if err != nil {
 		t.Fatal(err)
 	}
-	var scan struct {
-		Results []struct {
-			CheckID string `json:"check_id"`
-			Path    string `json:"path"`
-		} `json:"results"`
-		Errors []json.RawMessage `json:"errors"`
+	var manifest struct {
+		Rules struct {
+			Version       string `json:"version"`
+			SHA256        string `json:"sha256"`
+			RuleCount     int    `json:"ruleCount"`
+			EngineVersion string `json:"engineVersion"`
+		} `json:"rules"`
 	}
-	if err := json.Unmarshal(output, &scan); err != nil {
+	if err := json.Unmarshal(encoded, &manifest); err != nil {
 		t.Fatal(err)
 	}
-	if len(scan.Errors) > 0 {
-		t.Fatalf("Opengrep reported %d rule or scan errors", len(scan.Errors))
-	}
-	got := make([]string, 0, len(scan.Results))
-	for _, result := range scan.Results {
-		if strings.Contains(result.Path, "negative") {
-			t.Fatalf("negative fixture matched: %s %s", result.CheckID, result.Path)
-		}
-		index := strings.LastIndex(result.CheckID, "caphe.")
-		if index < 0 {
-			t.Fatalf("unexpected rule ID %q", result.CheckID)
-		}
-		got = append(got, strings.TrimPrefix(result.CheckID[index:], "caphe.")+":"+filepath.Base(result.Path))
-	}
-	sort.Strings(got)
-	want := []string{"go.shell-command:positive.go", "go.tls-verification-disabled:positive.go", "javascript.tls-verification-disabled:positive.js", "python.shell-command:positive.py"}
-	if strings.Join(got, ",") != strings.Join(want, ",") {
-		t.Fatalf("fixture findings = %v; want %v", got, want)
+	if manifest.Rules.Version != core.Version || manifest.Rules.SHA256 != got.SHA256 || manifest.Rules.RuleCount != core.RuleCount || manifest.Rules.EngineVersion != core.EngineVersion {
+		t.Fatalf("standalone manifest lost core identity: %s", encoded)
 	}
 }
 

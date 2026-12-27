@@ -20,6 +20,7 @@ import (
 	"time"
 
 	"github.com/andrew-ships-stuff/caphe/internal/native"
+	"github.com/andrew-ships-stuff/caphe/internal/rulepack"
 )
 
 type asset struct {
@@ -29,11 +30,17 @@ type asset struct {
 	Name    string `json:"name"`
 }
 
+type ruleAsset struct {
+	asset
+	RuleCount     int    `json:"ruleCount"`
+	EngineVersion string `json:"engineVersion"`
+}
+
 type bundle struct {
 	Target   string           `json:"target"`
 	Tools    map[string]asset `json:"tools"`
 	Runtime  asset            `json:"runtime"`
-	Rules    asset            `json:"rules"`
+	Rules    ruleAsset        `json:"rules"`
 	Model    asset            `json:"model"`
 	Database asset            `json:"database"`
 	DBBuilt  string           `json:"dbBuilt"`
@@ -96,12 +103,11 @@ func run(target, output string) error {
 	manifest := bundle{Target: target, Tools: tools, Model: asset{"Qwen2.5-1.5B-Instruct-Q4_K_M", modelURL, modelSHA, "model.gguf"}}
 	llama := native.Assets[target]
 	manifest.Runtime = asset{native.Version, "https://github.com/ggml-org/llama.cpp/releases/download/" + native.Version + "/" + llama.Name, llama.SHA256, llama.Name}
-	rules, err := os.ReadFile(filepath.Join(output, "rules.yaml"))
+	rules, err := rulepack.Resolve("caphe:rules-core")
 	if err != nil {
 		return err
 	}
-	rulesHash := sha256.Sum256(rules)
-	manifest.Rules = asset{"caphe-owned/v2", "internal/standalone/payload/rules.yaml", hex.EncodeToString(rulesHash[:]), "rules.yaml"}
+	manifest.Rules = ruleAsset{asset: asset{Version: rules.Version, URL: "caphe:rules-core", SHA256: strings.TrimPrefix(rules.Digest, "sha256:"), Name: "core.yaml"}, RuleCount: rules.RuleCount, EngineVersion: rules.EngineVersion}
 	for tool, pin := range tools {
 		if err := download(ctx, pin, filepath.Join(output, tool+".archive")); err != nil {
 			return fmt.Errorf("%s: %w", tool, err)

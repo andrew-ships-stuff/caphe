@@ -19,9 +19,10 @@ import (
 	"time"
 
 	"github.com/andrew-ships-stuff/caphe/internal/native"
+	"github.com/andrew-ships-stuff/caphe/internal/rulepack"
 )
 
-//go:embed payload/*.archive payload/model.gguf payload/manifest.json payload/rules.yaml
+//go:embed payload/*.archive payload/model.gguf payload/manifest.json
 var payload embed.FS
 
 type asset struct {
@@ -31,11 +32,17 @@ type asset struct {
 	Name    string `json:"name"`
 }
 
+type ruleAsset struct {
+	asset
+	RuleCount     int    `json:"ruleCount"`
+	EngineVersion string `json:"engineVersion"`
+}
+
 type manifest struct {
 	Target   string           `json:"target"`
 	Tools    map[string]asset `json:"tools"`
 	Runtime  asset            `json:"runtime"`
-	Rules    asset            `json:"rules"`
+	Rules    ruleAsset        `json:"rules"`
 	Model    asset            `json:"model"`
 	Database asset            `json:"database"`
 	DBBuilt  string           `json:"dbBuilt"`
@@ -118,19 +125,12 @@ func Rules() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	data, err := payload.ReadFile("payload/rules.yaml")
+	path, pack, err := rulepack.Extract("caphe:rules-core")
 	if err != nil {
 		return "", err
 	}
-	hash := sha256.Sum256(data)
-	if hex.EncodeToString(hash[:]) != value.Rules.SHA256 {
-		return "", fmt.Errorf("embedded rule digest mismatch")
-	}
-	path := filepath.Join(cacheDir(), "rules-"+hex.EncodeToString(hash[:8])+".yaml")
-	mu.Lock()
-	defer mu.Unlock()
-	if err := writeVerified(path, bytes.NewReader(data), hex.EncodeToString(hash[:]), 0o600); err != nil {
-		return "", err
+	if value.Rules.URL != "caphe:rules-core" || value.Rules.SHA256 != strings.TrimPrefix(pack.Digest, "sha256:") || value.Rules.Version != pack.Version || value.Rules.RuleCount != pack.RuleCount || value.Rules.EngineVersion != pack.EngineVersion {
+		return "", fmt.Errorf("standalone rule manifest does not match embedded core pack")
 	}
 	return path, nil
 }

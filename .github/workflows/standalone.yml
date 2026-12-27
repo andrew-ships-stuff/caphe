@@ -10,6 +10,8 @@ on:
       - 'Makefile'
       - 'scripts/embed-standalone/**'
       - 'internal/standalone/**'
+      - 'internal/rulepack/**'
+      - 'rules/**'
       - 'internal/adapters/**'
       - 'internal/cli/**'
       - 'internal/cluster/**'
@@ -40,7 +42,8 @@ jobs:
       - name: Verify standalone rules with pinned Opengrep
         run: |
           bash scripts/install-tools.sh --tools opengrep --bin-dir "$RUNNER_TEMP/caphe-rule-tools"
-          CAPHE_TEST_OPENGREP_BIN="$RUNNER_TEMP/caphe-rule-tools/opengrep" go test ./scripts/embed-standalone -run TestStandaloneRulePack -count=1
+          CAPHE_TEST_OPENGREP_BIN="$RUNNER_TEMP/caphe-rule-tools/opengrep" go test ./internal/rulepack -run '^(TestRealRuleFixtures|TestRealRegressionBaseline)$' -count=1
+          go test ./scripts/embed-standalone -run '^TestStandaloneRulePack$' -count=1
       - name: Prepare verified assets and build
         shell: bash
         env:
