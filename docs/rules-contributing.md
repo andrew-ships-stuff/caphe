@@ -1,6 +1,6 @@
 # Contributing Caphe Opengrep rules
 
-For a step-by-step agent handoff, see [OPENGREP-RULES-CREATION-GUIDE.md](../OPENGREP-RULES-CREATION-GUIDE.md).
+For a step-by-step agent handoff, see the [Opengrep rules creation guide](https://github.com/andrew-ships-stuff/caphe/blob/main/OPENGREP-RULES-CREATION-GUIDE.md).
 
 Rule sources live one per file under `rules/`. The generated pack in `internal/rulepack/packs/` is deterministic and must be regenerated from those sources. Keep stable `caphe.*` IDs; record aliases when renaming an ID so existing suppressions and comparisons have a migration path.
 
