@@ -1,6 +1,7 @@
 package cluster
 
 import (
+	"archive/zip"
 	"context"
 	"crypto/tls"
 	"encoding/json"
@@ -16,6 +17,7 @@ import (
 	"time"
 
 	"github.com/andrew-ships-stuff/caphe/internal/source"
+	"github.com/andrew-ships-stuff/caphe/internal/textscan"
 )
 
 type ServerConfig struct {
@@ -70,6 +72,7 @@ func NewServer(config ServerConfig) (*Server, error) {
 	mux.HandleFunc("GET /v1/workflows", server.authorize(server.workflows))
 	mux.HandleFunc("GET /v1/jobs", server.authorize(server.listJobs))
 	mux.HandleFunc("POST /v1/jobs", server.authorize(server.submit))
+	mux.HandleFunc("POST /v1/text-jobs", server.authorize(server.submitText))
 	mux.HandleFunc("GET /v1/jobs/{id}", server.authorize(server.getJob))
 	mux.HandleFunc("GET /v1/jobs/{id}/bundle", server.authorize(server.bundle))
 	server.http = &http.Server{Handler: mux, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Minute, WriteTimeout: 10 * time.Minute, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 16 << 10}
@@ -176,6 +179,10 @@ func (s *Server) submit(w http.ResponseWriter, r *http.Request, tenant string) {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
+	if sub.Source.Kind == "text" {
+		writeError(w, http.StatusBadRequest, "text source requires /v1/text-jobs")
+		return
+	}
 	if _, err := s.config.Store.LoadWorkflow(sub.WorkflowDigest); err != nil {
 		if errors.Is(err, os.ErrNotExist) {
 			writeError(w, http.StatusBadRequest, "workflow digest is not registered")
@@ -204,7 +211,7 @@ func (s *Server) submit(w http.ResponseWriter, r *http.Request, tenant string) {
 				if !s.publishJob(w, r, job) {
 					return
 				}
-				writeJSON(w, http.StatusAccepted, job)
+				writeJSON(w, http.StatusAccepted, publicJob(job))
 				return
 			}
 			if errors.Is(err, ErrIdempotencyConflict) {
@@ -264,7 +271,114 @@ func (s *Server) submit(w http.ResponseWriter, r *http.Request, tenant string) {
 	if !s.publishJob(w, r, job) {
 		return
 	}
-	writeJSON(w, http.StatusAccepted, job)
+	writeJSON(w, http.StatusAccepted, publicJob(job))
+}
+
+func (s *Server) submitText(w http.ResponseWriter, r *http.Request, tenant string) {
+	keys := r.Header.Values("Idempotency-Key")
+	key := ""
+	if len(keys) == 1 {
+		key = keys[0]
+	}
+	if len(keys) > 0 && (len(keys) != 1 || !ValidIdempotencyKey(key)) {
+		writeError(w, http.StatusBadRequest, "invalid Idempotency-Key")
+		return
+	}
+	if s.config.QueuePublisher != nil && key == "" {
+		writeError(w, http.StatusBadRequest, "Idempotency-Key is required for SQS submissions")
+		return
+	}
+	var input struct {
+		WorkflowDigest string `json:"workflowDigest"`
+		Text           string `json:"text"`
+	}
+	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, textscan.MaxBytes+4096))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&input); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid text submission JSON")
+		return
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		writeError(w, http.StatusBadRequest, "text submission contains trailing content")
+		return
+	}
+	if _, err := textscan.Scan("", input.Text, []string{"secret"}); err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	sub := Submission{WorkflowDigest: input.WorkflowDigest, Source: Source{Kind: "text"}, Limits: Limits{Network: "disabled", TimeoutSeconds: 300}}
+	if err := ValidateSubmission(&sub, s.config.Policy); err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	plan, err := s.config.Store.LoadWorkflow(sub.WorkflowDigest)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "workflow digest is not registered")
+		return
+	}
+	textTask := false
+	for _, task := range plan.Tasks {
+		if task.Uses == "scanner.text" {
+			textTask = true
+			break
+		}
+	}
+	if !textTask {
+		writeError(w, http.StatusBadRequest, "workflow must include scanner.text")
+		return
+	}
+	temp, err := os.CreateTemp("", "caphe-text-*.zip")
+	if err != nil {
+		writeError(w, 500, "create text snapshot")
+		return
+	}
+	defer os.Remove(temp.Name())
+	archive := zip.NewWriter(temp)
+	entry, err := archive.Create("input.txt")
+	if err == nil {
+		_, err = io.WriteString(entry, input.Text)
+	}
+	if closeErr := archive.Close(); err == nil {
+		err = closeErr
+	}
+	if err == nil {
+		_, err = temp.Seek(0, io.SeekStart)
+	}
+	if err != nil {
+		temp.Close()
+		writeError(w, 500, "create text snapshot")
+		return
+	}
+	var job Job
+	if key == "" {
+		job, err = s.config.Store.CreateJob(tenant, sub, temp, s.config.NetworkEnforced)
+	} else {
+		var digest string
+		digest, err = SnapshotDigest(temp.Name())
+		if err == nil {
+			_, err = temp.Seek(0, io.SeekStart)
+		}
+		if err == nil {
+			job, err = s.config.Store.CreateJobIdempotent(tenant, key, sub, temp, digest, s.config.NetworkEnforced)
+		}
+	}
+	temp.Close()
+	if err != nil {
+		if errors.Is(err, ErrIdempotencyConflict) {
+			writeError(w, http.StatusConflict, "idempotency key conflicts with an existing submission")
+			return
+		}
+		if errors.Is(err, ErrIdempotencyBusy) {
+			writeError(w, http.StatusServiceUnavailable, "idempotency key is being processed; retry later")
+			return
+		}
+		writeError(w, 500, "create text job")
+		return
+	}
+	if !s.publishJob(w, r, job) {
+		return
+	}
+	writeJSON(w, http.StatusAccepted, publicJob(job))
 }
 
 func (s *Server) publishJob(w http.ResponseWriter, r *http.Request, job Job) bool {
@@ -360,7 +474,7 @@ func (s *Server) getJob(w http.ResponseWriter, r *http.Request, tenant string) {
 		writeError(w, http.StatusNotFound, "job not found")
 		return
 	}
-	writeJSON(w, http.StatusOK, job)
+	writeJSON(w, http.StatusOK, publicJob(job))
 }
 
 func (s *Server) bundle(w http.ResponseWriter, r *http.Request, tenant string) {
@@ -397,6 +511,11 @@ func writeJSON(w http.ResponseWriter, status int, value any) {
 	_ = json.NewEncoder(w).Encode(value)
 }
 
+func publicJob(job Job) Job {
+	job.SourceDigest = ""
+	return job
+}
+
 func writeError(w http.ResponseWriter, status int, message string) {
 	writeJSON(w, status, map[string]string{"error": message})
 }
@@ -419,6 +538,9 @@ func (s *Server) listJobs(w http.ResponseWriter, r *http.Request, tenant string)
 			writeError(w, 500, "list jobs")
 		}
 		return
+	}
+	for i := range page.Jobs {
+		page.Jobs[i] = publicJob(page.Jobs[i])
 	}
 	writeJSON(w, 200, page)
 }

@@ -16,6 +16,7 @@ const integrations = [
   { icon: Boxes, name: 'Syft', category: 'SBOM', status: 'available', text: 'CycloneDX JSON or Syft JSON with raw SBOM retention.' },
   { icon: PackageSearch, name: 'Grype', category: 'SCA', status: 'available', text: 'Dependency findings normalized from a supplied SBOM artifact.' },
   { icon: KeyRound, name: 'Gitleaks', category: 'Secrets', status: 'available', text: 'Redacted JSON mode with secret material excluded from normalized properties.' },
+  { icon: ShieldCheck, name: 'Built-in text checks', category: 'AI I/O', status: 'available', text: 'Fast stdin and cluster text jobs flag possible secrets, instruction overrides, and basic PII without returning source text.' },
   { icon: ScanSearch, name: 'Poutine', category: 'CI/CD', status: 'available', text: 'SARIF findings for GitHub Actions workflow security.' },
   { icon: ShieldCheck, name: 'OPA', category: 'Policy', status: 'available', text: 'Explicit Rego policy and query evaluation with structured violation results.' },
   { icon: PackageSearch, name: 'OSV-Scanner', category: 'SCA', status: 'available', text: 'Dependency vulnerabilities normalized from OSV-Scanner v2 JSON.' },
@@ -77,7 +78,7 @@ const integrations = [
   </section>
 
   <section class="integrations section">
-    <div class="section-heading"><span>04 / Adapters</span><h2>Bring mature scanners. Keep traceable evidence.</h2><p>Ten typed adapters are implemented today, with strict configuration and normalized evidence. Your workflow chooses which ones run.</p></div>
+    <div class="section-heading"><span>04 / Adapters</span><h2>Bring mature scanners. Keep traceable evidence.</h2><p>Ten external scanner adapters and one built-in text adapter are implemented today, with strict configuration and normalized evidence. Your workflow chooses which ones run.</p></div>
     <div class="integration-grid">
       {integrations.map(({ icon: Icon, name, category, text }) => <article><div class="integration-top"><Icon/><span>{category}</span><em><CircleCheck/>Available</em></div><h3>{name}</h3><p>{text}</p></article>)}
     </div>

@@ -1,8 +1,24 @@
 # Cluster execution
 
-`caphe cluster` runs the same compiled workflow and audit bundle as local execution behind an authenticated control plane and a horizontally scalable worker queue. It supports uploaded ZIP archives and pull-based Git acquisition at an immutable commit.
+`caphe cluster` runs the same compiled workflow and audit bundle as local execution behind an authenticated control plane and a horizontally scalable worker queue. It supports uploaded ZIP archives, pull-based Git acquisition at an immutable commit, and bounded text jobs.
 
 ## Submission contract
+
+### Text jobs
+
+Register `caphe:text-fast` or `caphe:text-deep` with `caphe cluster serve --workflow caphe:text-fast --network-enforced` in a deployment that actually enforces worker isolation. The fast workflow runs only the in-process text adapter; the deep workflow also runs optional Gitleaks. Custom registered workflows can select other scanners, but must include `scanner.text`. Configure the text adapter with `checks: secret,injection,pii` or a subset.
+
+Authenticated clients submit bounded UTF-8 text and a registered workflow digest:
+
+```http
+POST /v1/text-jobs
+Authorization: Bearer <tenant token>
+Content-Type: application/json
+
+{"workflowDigest":"sha256:...","text":"prompt or model output"}
+```
+
+The API returns `202` with a tenant-scoped job ID. Poll `GET /v1/jobs/{id}`, then fetch the redacted JSON bundle at `GET /v1/jobs/{id}/bundle`. The request is limited to 1 MiB of text. The queue stores a private ZIP snapshot containing `input.txt`; the worker removes it after a terminal result is durable. Audit scratch state is removed, and text bundles suppress source-bearing evidence and AI review. Shared filesystem snapshots and backups may still retain bytes outside Caphe's control. The API validates the workflow digest against registered locks and rejects request-supplied commands.
 
 For a typical deployment with one registered workflow, the client can submit a local directory, ZIP, or HTTPS Git URL, wait for completion, download the verified bundle, and print its findings with one command:
 

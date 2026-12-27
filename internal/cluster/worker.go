@@ -160,8 +160,12 @@ func (w *Worker) execute(parent context.Context, lease Lease, job Job) {
 		return
 	}
 	defer os.RemoveAll(stateDir)
+	ai := w.config.AI
+	if job.Submission.Source.Kind == "text" {
+		ai.Enabled = false
+	}
 	bundle, err := audit.Run(ctx, audit.Options{
-		AI:           w.config.AI,
+		AI:           ai,
 		Target:       filepath.Join(w.config.Store.JobDir(job.ID), "source.zip"),
 		Workflow:     job.Submission.WorkflowDigest,
 		DataDir:      stateDir,
@@ -179,6 +183,24 @@ func (w *Worker) execute(parent context.Context, lease Lease, job Job) {
 		return
 	}
 	redactBundle(&bundle)
+	if job.Submission.Source.Kind == "text" {
+		bundle.Target = "text"
+		bundle.Groups = nil
+		bundle.Recommendations = nil
+		bundle.Dedup = nil
+		bundle.Synthesis = nil
+		for i := range bundle.Findings {
+			finding := &bundle.Findings[i]
+			if finding.Tool != "scanner.text" {
+				finding.Title = "External scanner indicator"
+				finding.RuleID = "external-indicator"
+			}
+			finding.Description = "Heuristic indicator; verify before acting"
+			finding.Properties = map[string]any{"confidence": "hypothesis"}
+			finding.Location.Path = "input.txt"
+			finding.Location.URI = ""
+		}
+	}
 	if err := audit.RecomputeDigest(&bundle); err != nil {
 		w.fail(lease, "finalize redacted audit result")
 		return

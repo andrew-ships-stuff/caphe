@@ -66,25 +66,38 @@ func sqsJobReference(store *Store, job Job) (string, error) {
 	if job.Submission.Source.Archive != "source.zip" {
 		return "", fmt.Errorf("SQS job has no immutable source snapshot")
 	}
+	if job.SourceDigest != "" && !digestPattern.MatchString("sha256:"+job.SourceDigest) {
+		return "", fmt.Errorf("SQS job has invalid source digest")
+	}
 	file, err := os.Open(filepath.Join(store.JobDir(job.ID), "source.zip"))
 	if err != nil {
-		return "", err
+		if !errors.Is(err, os.ErrNotExist) || job.Submission.Source.Kind != "text" || (job.Phase != PhaseSucceeded && job.Phase != PhaseFailed) || job.SourceDigest == "" {
+			return "", err
+		}
 	}
-	defer file.Close()
-	info, err := file.Stat()
-	if err != nil {
-		return "", err
-	}
-	if !info.Mode().IsRegular() || info.Size() < 0 || info.Size() > maxSQSArchiveBytes {
-		return "", fmt.Errorf("SQS source snapshot exceeds bounds")
-	}
-	sourceHash := sha256.New()
-	n, err := io.Copy(sourceHash, file)
-	if err != nil || n != info.Size() {
-		return "", fmt.Errorf("SQS source snapshot changed while hashing")
+	sourceDigest := job.SourceDigest
+	if file != nil {
+		defer file.Close()
+		info, err := file.Stat()
+		if err != nil {
+			return "", err
+		}
+		if !info.Mode().IsRegular() || info.Size() < 0 || info.Size() > maxSQSArchiveBytes {
+			return "", fmt.Errorf("SQS source snapshot exceeds bounds")
+		}
+		sourceHash := sha256.New()
+		n, err := io.Copy(sourceHash, file)
+		if err != nil || n != info.Size() {
+			return "", fmt.Errorf("SQS source snapshot changed while hashing")
+		}
+		actual := hex.EncodeToString(sourceHash.Sum(nil))
+		if sourceDigest != "" && sourceDigest != actual {
+			return "", fmt.Errorf("SQS source snapshot digest mismatch")
+		}
+		sourceDigest = actual
 	}
 	h := sha256.New()
-	for _, part := range []string{"caphe-sqs-job-reference-v1", job.Tenant, job.ID, job.Submission.WorkflowDigest, hex.EncodeToString(sourceHash.Sum(nil))} {
+	for _, part := range []string{"caphe-sqs-job-reference-v1", job.Tenant, job.ID, job.Submission.WorkflowDigest, sourceDigest} {
 		_, _ = io.WriteString(h, part)
 		_, _ = h.Write([]byte{0})
 	}

@@ -5,6 +5,8 @@ description: The verified Caphe v1alpha1 workflow schema, compilation rules, dep
 
 Caphe accepts declarative YAML at API version `caphe.dev/v1alpha1` and kind `SecurityWorkflow`. The current target type is `repository`.
 
+The bundled `caphe:text-fast` workflow runs in-process secret, injection, and PII checks on `input.txt`. `caphe:text-deep` adds optional Gitleaks. Custom text workflows can choose checks with `scanner.text` configuration such as `with: {checks: secret,pii}` and select other registered scanners for deeper runs.
+
 ```yaml
 apiVersion: caphe.dev/v1alpha1
 kind: SecurityWorkflow

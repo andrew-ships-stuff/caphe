@@ -52,6 +52,7 @@ type Job struct {
 	Attempts        int        `json:"attempts"`
 	Error           string     `json:"error,omitempty"`
 	BundleDigest    string     `json:"bundleDigest,omitempty"`
+	SourceDigest    string     `json:"sourceDigest,omitempty"`
 	Findings        int        `json:"findings,omitempty"`
 	NetworkEnforced bool       `json:"networkEnforced"`
 }
@@ -90,10 +91,10 @@ func ValidateSubmission(sub *Submission, policy Policy) error {
 	if !digestPattern.MatchString(sub.WorkflowDigest) {
 		return fmt.Errorf("workflowDigest must be a sha256 digest")
 	}
-	if sub.Source.Kind != "archive" && sub.Source.Kind != "git" {
-		return fmt.Errorf("source.kind must be archive or git")
+	if sub.Source.Kind != "archive" && sub.Source.Kind != "git" && sub.Source.Kind != "text" {
+		return fmt.Errorf("source.kind must be archive, git, or text")
 	}
-	if sub.Source.Kind == "archive" {
+	if sub.Source.Kind == "archive" || sub.Source.Kind == "text" {
 		if sub.Source.GitURL != "" || sub.Source.CommitSHA != "" {
 			return fmt.Errorf("archive source cannot include Git fields")
 		}
