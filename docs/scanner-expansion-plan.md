@@ -1,6 +1,6 @@
 # Scanner expansion plan
 
-This document tracks proposed coverage after the optional Zizmor adapter and embedded core rule pack landed. The standalone asset candidates and their exact release digests are in [`packaging/standalone/scanner-assets.json`](../packaging/standalone/scanner-assets.json). Every platform entry is an upstream release asset SHA-256, not a checksum of an unpacked executable. A release pipeline must verify the downloaded archive, its contents, required data, license notices, and tool behavior before redistribution.
+This document tracks proposed coverage after the optional Zizmor adapter and embedded core rule pack landed. The standalone asset candidates and their exact release digests are in [`packaging/standalone/scanner-assets.json`](https://github.com/andrew-ships-stuff/caphe/blob/main/packaging/standalone/scanner-assets.json). Every platform entry is an upstream release asset SHA-256, not a checksum of an unpacked executable. A release pipeline must verify the downloaded archive, its contents, required data, license notices, and tool behavior before redistribution.
 
 ## Coverage model
 
