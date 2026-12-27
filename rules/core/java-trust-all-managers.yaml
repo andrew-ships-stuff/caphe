@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: MIT
+rules:
+  - id: caphe.java.tls.trust-all-managers
+    message: A trust manager accepts every server certificate without validation.
+    severity: ERROR
+    languages: [java]
+    patterns:
+      - pattern: |
+          new X509TrustManager() {
+            ...
+            public void checkServerTrusted($A, $B) {
+            }
+            ...
+          }
+    metadata:
+      owner: Caphe
+      supported_engine: "2.2.0"
+      provenance: Original Caphe rule
+      license: MIT
+      rationale: An empty checkServerTrusted removes certificate validation for the TLS connection.
+      severity_rationale: The manager itself disables a security control, though exploitability depends on where it is installed.
+      fixtures:
+        positive: tests/fixtures/rules/core/java-trust-all-managers/positive.java
+        negative: tests/fixtures/rules/core/java-trust-all-managers/negative.java
+        expected_start_line: 6
+        expected_end_line: 10

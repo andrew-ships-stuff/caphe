@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: MIT
+rules:
+  - id: caphe.java.deserialization.default-typing
+    message: Jackson default typing is enabled, which embeds class names during serialization.
+    severity: WARNING
+    languages: [java]
+    patterns:
+      - pattern-either:
+          - pattern: $MAPPER.enableDefaultTyping(...)
+          - pattern: $MAPPER.activateDefaultTyping(...)
+          - pattern: $MAPPER.setDefaultTyping(...)
+    metadata:
+      owner: Caphe
+      supported_engine: "2.2.0"
+      provenance: Original Caphe rule
+      license: MIT
+      rationale: Default typing restores arbitrary classes on deserialization and is a known gadget entry point.
+      severity_rationale: The pattern does not establish that untrusted JSON is deserialized.
+      fixtures:
+        positive: tests/fixtures/rules/core/java-default-typing/positive.java
+        negative: tests/fixtures/rules/core/java-default-typing/negative.java
+        expected_start_line: 6
+        expected_end_line: 6

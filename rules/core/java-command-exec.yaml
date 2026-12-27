@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: MIT
+rules:
+  - id: caphe.java.injection.command-exec
+    message: The Java runtime executes a command; review whether untrusted input can reach it.
+    severity: WARNING
+    languages: [java]
+    patterns:
+      - pattern: Runtime.getRuntime().exec($CMD)
+    metadata:
+      owner: Caphe
+      supported_engine: "2.2.0"
+      provenance: Original Caphe rule
+      license: MIT
+      rationale: Runtime.exec starts an external process from the given command.
+      severity_rationale: The pattern does not establish attacker control.
+      fixtures:
+        positive: tests/fixtures/rules/core/java-command-exec/positive.java
+        negative: tests/fixtures/rules/core/java-command-exec/negative.java
+        expected_start_line: 3
+        expected_end_line: 3
