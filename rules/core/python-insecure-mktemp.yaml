@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: MIT
+rules:
+  - id: caphe.python.tempfile.insecure-mktemp
+    message: A temporary file name is generated without creating the file, leaving a race window.
+    severity: WARNING
+    languages: [python]
+    patterns:
+      - pattern: tempfile.mktemp(...)
+    metadata:
+      owner: Caphe
+      supported_engine: "2.2.0"
+      provenance: Original Caphe rule
+      license: MIT
+      rationale: The returned path can be created by another process before it is used.
+      severity_rationale: The pattern does not establish that the path is later used unsafely.
+      fixtures:
+        positive: tests/fixtures/rules/core/python-insecure-mktemp/positive.py
+        negative: tests/fixtures/rules/core/python-insecure-mktemp/negative.py
+        expected_start_line: 5
+        expected_end_line: 5

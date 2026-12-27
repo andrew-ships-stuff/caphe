@@ -1,0 +1,57 @@
+rules:
+    - id: caphe.typescript.xss.angular-query-trust-html
+      message: An Angular HTML trust bypass receives a route query value directly; do not mark user input as trusted HTML.
+      severity: WARNING
+      languages: [typescript]
+      patterns:
+        - pattern: $SANITIZER.bypassSecurityTrustHtml($ROUTE.snapshot.queryParams[$KEY])
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: Angular skips HTML sanitization for values passed through this trust bypass while route query values are user controlled.
+        severity_rationale: Template binding and browser policy still determine the effect; this pattern does not inspect either.
+        fixtures:
+            positive: tests/fixtures/rules/core/typescript-angular-query-trust-html/positive.ts
+            negative: tests/fixtures/rules/core/typescript-angular-query-trust-html/negative.ts
+            expected_start_line: 2
+            expected_end_line: 2
+    - id: caphe.typescript.xss.angular-query-trust-resource-url
+      message: An Angular resource URL trust bypass receives a route query value directly; restrict resource destinations.
+      severity: WARNING
+      languages: [typescript]
+      patterns:
+        - pattern: $SANITIZER.bypassSecurityTrustResourceUrl($ROUTE.snapshot.queryParams[$KEY])
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: Angular permits trusted resource URLs to load executable content and route query values are user controlled.
+        severity_rationale: The value must reach a resource URL binding to have an effect, which this pattern does not inspect.
+        fixtures:
+            positive: tests/fixtures/rules/core/typescript-angular-query-trust-resource-url/positive.ts
+            negative: tests/fixtures/rules/core/typescript-angular-query-trust-resource-url/negative.ts
+            expected_start_line: 2
+            expected_end_line: 2
+    - id: caphe.typescript.tls-verification-disabled
+      message: TLS certificate verification is disabled in these options.
+      severity: WARNING
+      languages: [typescript]
+      paths:
+        include: ["*.ts"]
+      patterns:
+        - pattern: 'rejectUnauthorized: false'
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: This option disables certificate checks when passed to a Node TLS client.
+        severity_rationale: The pattern can appear in an unused object.
+        fixtures:
+            positive: tests/fixtures/rules/core/typescript-tls-verification-disabled/positive.ts
+            negative: tests/fixtures/rules/core/typescript-tls-verification-disabled/negative.ts
+            expected_start_line: 1
+            expected_end_line: 1

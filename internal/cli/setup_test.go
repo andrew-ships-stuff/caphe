@@ -32,8 +32,14 @@ func TestParseSetupSelectionIncludesSyftForGrype(t *testing.T) {
 
 func TestSelectedWorkflowCompiles(t *testing.T) {
 	definition := selectedWorkflow([]string{"opengrep", "syft", "grype", "gitleaks", "poutine", "zizmor"})
-	if _, err := compiler.New(adapters.DefaultRegistry()).Compile(definition); err != nil {
+	plan, err := compiler.New(adapters.DefaultRegistry()).Compile(definition)
+	if err != nil {
 		t.Fatal(err)
+	}
+	for _, task := range plan.Tasks {
+		if task.Uses == "scanner.opengrep" && (task.RulePack == nil || task.RulePack.Reference != "caphe:rules-core" || task.RulePack.Status != "pinned") {
+			t.Fatalf("setup workflow has unpinned Opengrep rules: %+v", task.RulePack)
+		}
 	}
 }
 

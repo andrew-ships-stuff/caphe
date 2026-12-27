@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: MIT
+rules:
+  - id: caphe.python.deserialization.yaml-loader
+    message: PyYAML Loader can construct Python objects from YAML data.
+    severity: WARNING
+    languages: [python]
+    patterns:
+      - pattern: yaml.load($DATA, Loader=yaml.Loader)
+    metadata:
+      owner: Caphe
+      supported_engine: "2.2.0"
+      provenance: Original Caphe rule
+      license: MIT
+      rationale: The general Loader supports Python object construction while SafeLoader limits construction to standard YAML types.
+      severity_rationale: The data may be trusted; only this explicit Loader form is covered.
+      fixtures:
+        positive: tests/fixtures/rules/experimental/python-yaml-loader/positive.py
+        negative: tests/fixtures/rules/experimental/python-yaml-loader/negative.py
+        expected_start_line: 3
+        expected_end_line: 3

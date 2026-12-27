@@ -19,8 +19,11 @@ func validateScannerDocument(tool string, doc any) error {
 	}
 	if value, present := object["errors"]; present && value != nil {
 		errors, ok := value.([]any)
-		if !ok || len(errors) > 0 {
-			return fmt.Errorf("scanner reported errors or malformed error metadata")
+		if !ok {
+			return fmt.Errorf("scanner reported malformed error metadata")
+		}
+		if len(errors) > 0 {
+			return fmt.Errorf("scanner reported %d rule or parser errors", len(errors))
 		}
 	}
 	switch tool {

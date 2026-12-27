@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: MIT
+rules:
+  - id: caphe.python.deserialization.pickle-load
+    message: Pickle file deserialization can execute code; review the origin of the stream.
+    severity: WARNING
+    languages: [python]
+    patterns:
+      - pattern: pickle.load($STREAM)
+    metadata:
+      owner: Caphe
+      supported_engine: "2.2.0"
+      provenance: Original Caphe rule
+      license: MIT
+      rationale: Loading a pickle stream can invoke attacker-selected object reconstruction behavior.
+      severity_rationale: The pattern does not establish that the stream is untrusted.
+      fixtures:
+        positive: tests/fixtures/rules/core/python-pickle-load/positive.py
+        negative: tests/fixtures/rules/core/python-pickle-load/negative.py
+        expected_start_line: 3
+        expected_end_line: 3

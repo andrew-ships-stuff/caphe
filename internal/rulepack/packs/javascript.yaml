@@ -1,0 +1,142 @@
+rules:
+    - id: caphe.javascript.injection.child-process-exec
+      message: Child process exec invokes a shell; review the command data source.
+      severity: WARNING
+      languages: [javascript]
+      patterns:
+        - pattern: child_process.exec($CMD, ...)
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: Node child_process.exec passes command text to a shell.
+        severity_rationale: The pattern does not prove attacker control.
+        fixtures:
+            positive: tests/fixtures/rules/core/javascript-child-process-exec/positive.js
+            negative: tests/fixtures/rules/core/javascript-child-process-exec/negative.js
+            expected_start_line: 2
+            expected_end_line: 2
+    - id: caphe.javascript.injection.eval
+      message: Eval executes JavaScript text; review the data source.
+      severity: WARNING
+      languages: [javascript]
+      patterns:
+        - pattern: eval($EXPR)
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: Eval interprets input as JavaScript code.
+        severity_rationale: The expression may be a fixed trusted constant.
+        fixtures:
+            positive: tests/fixtures/rules/core/javascript-eval/positive.js
+            negative: tests/fixtures/rules/core/javascript-eval/negative.js
+            expected_start_line: 1
+            expected_end_line: 1
+    - id: caphe.javascript.redirect.request-destination
+      message: An Express redirect uses a request field directly as its destination; validate allowed destinations.
+      severity: WARNING
+      languages: [javascript]
+      patterns:
+        - pattern-either:
+            - pattern: $RES.redirect($REQ.query.$KEY)
+            - pattern: $RES.redirect($REQ.body.$KEY)
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: Express places the supplied redirect target in the Location header without checking its destination.
+        severity_rationale: A separate validation or redirect allowlist may constrain the request field before this call.
+        fixtures:
+            positive: tests/fixtures/rules/core/javascript-express-request-redirect/positive.js
+            negative: tests/fixtures/rules/core/javascript-express-request-redirect/negative.js
+            expected_start_line: 2
+            expected_end_line: 2
+    - id: caphe.javascript.path.request-sendfile
+      message: An Express file response uses a request field directly as its path; constrain the served files.
+      severity: WARNING
+      languages: [javascript]
+      patterns:
+        - pattern-either:
+            - pattern: $RES.sendFile($REQ.query.$KEY)
+            - pattern: $RES.sendFile($REQ.body.$KEY)
+            - pattern: $RES.download($REQ.query.$KEY)
+            - pattern: $RES.download($REQ.body.$KEY)
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: A client-supplied file path controls which file Express sends unless the application constrains it.
+        severity_rationale: Request validation or file allowlisting may be present outside the matched call.
+        fixtures:
+            positive: tests/fixtures/rules/core/javascript-express-request-sendfile/positive.js
+            negative: tests/fixtures/rules/core/javascript-express-request-sendfile/negative.js
+            expected_start_line: 2
+            expected_end_line: 2
+    - id: caphe.javascript.xss.location-innerhtml
+      message: A URL query value is assigned directly to innerHTML; render it as text or sanitize it first.
+      severity: WARNING
+      languages: [javascript]
+      patterns:
+        - pattern-either:
+            - pattern: $ELEMENT.innerHTML = new URLSearchParams(location.search).get($KEY)
+            - pattern: $ELEMENT.innerHTML = new URLSearchParams(window.location.search).get($KEY)
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: URL query parameters are client-controlled and innerHTML parses strings as markup.
+        severity_rationale: Browser policy or the receiving element's context may constrain exploitation, which this pattern does not inspect.
+        fixtures:
+            positive: tests/fixtures/rules/core/javascript-location-innerhtml/positive.js
+            negative: tests/fixtures/rules/core/javascript-location-innerhtml/negative.js
+            expected_start_line: 2
+            expected_end_line: 2
+    - id: caphe.javascript.injection.shell-spawn
+      message: A child process is started through a shell; review the command data source.
+      severity: WARNING
+      languages: [javascript]
+      patterns:
+        - pattern-either:
+            - pattern: 'spawn($CMD, { shell: true })'
+            - pattern: 'spawn($CMD, $ARGS, { shell: true })'
+            - pattern: execSync($CMD)
+            - pattern: $CP.execSync($CMD)
+            - pattern: child_process.execSync($CMD)
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: Shell execution interprets metacharacters in the command text.
+        severity_rationale: The pattern does not prove attacker control.
+        fixtures:
+            positive: tests/fixtures/rules/core/javascript-shell-spawn/positive.js
+            negative: tests/fixtures/rules/core/javascript-shell-spawn/negative.js
+            expected_start_line: 4
+            expected_end_line: 4
+    - id: caphe.javascript.tls-verification-disabled
+      message: TLS certificate verification is disabled in these options.
+      severity: WARNING
+      languages: [javascript]
+      paths:
+        include: ["*.js"]
+      patterns:
+        - pattern: 'rejectUnauthorized: false'
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: This option disables certificate checks when passed to a Node TLS client.
+        severity_rationale: The pattern can appear in an unused object.
+        fixtures:
+            positive: tests/fixtures/rules/core/javascript-tls-verification-disabled/positive.js
+            negative: tests/fixtures/rules/core/javascript-tls-verification-disabled/negative.js
+            expected_start_line: 1
+            expected_end_line: 1

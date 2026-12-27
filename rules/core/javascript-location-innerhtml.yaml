@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: MIT
+rules:
+  - id: caphe.javascript.xss.location-innerhtml
+    message: A URL query value is assigned directly to innerHTML; render it as text or sanitize it first.
+    severity: WARNING
+    languages: [javascript]
+    patterns:
+      - pattern-either:
+          - pattern: $ELEMENT.innerHTML = new URLSearchParams(location.search).get($KEY)
+          - pattern: $ELEMENT.innerHTML = new URLSearchParams(window.location.search).get($KEY)
+    metadata:
+      owner: Caphe
+      supported_engine: "2.2.0"
+      provenance: Original Caphe rule
+      license: MIT
+      rationale: URL query parameters are client-controlled and innerHTML parses strings as markup.
+      severity_rationale: Browser policy or the receiving element's context may constrain exploitation, which this pattern does not inspect.
+      fixtures:
+        positive: tests/fixtures/rules/core/javascript-location-innerhtml/positive.js
+        negative: tests/fixtures/rules/core/javascript-location-innerhtml/negative.js
+        expected_start_line: 2
+        expected_end_line: 2

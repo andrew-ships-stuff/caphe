@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: MIT
+rules:
+  - id: caphe.yaml.containers.privileged
+    message: A container is declared privileged; review whether it needs full host device access.
+    severity: WARNING
+    languages: [yaml]
+    patterns:
+      - pattern: 'privileged: true'
+    metadata:
+      owner: Caphe
+      supported_engine: "2.2.0"
+      provenance: Original Caphe rule
+      license: MIT
+      rationale: Privileged containers gain broad host device and kernel access, weakening isolation.
+      severity_rationale: Some workloads legitimately require privileged mode; the pattern shows the setting.
+      fixtures:
+        positive: tests/fixtures/rules/infrastructure/yaml-privileged-container/positive.yaml
+        negative: tests/fixtures/rules/infrastructure/yaml-privileged-container/negative.yaml
+        expected_start_line: 7
+        expected_end_line: 7

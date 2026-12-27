@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: MIT
+rules:
+  - id: caphe.bash.tls.curl-insecure
+    message: Curl is invoked with server identity verification disabled.
+    severity: WARNING
+    languages: [bash]
+    patterns:
+      - pattern-either:
+          - pattern: curl --insecure $URL
+          - pattern: curl -k $URL
+    metadata:
+      owner: Caphe
+      supported_engine: "2.2.0"
+      provenance: Original Caphe rule
+      license: MIT
+      rationale: Curl's insecure option skips TLS certificate verification and SSH known-host checks.
+      severity_rationale: The destination may be local or test-only, and this rule does not establish network reachability.
+      fixtures:
+        positive: tests/fixtures/rules/experimental/bash-curl-insecure/positive.sh
+        negative: tests/fixtures/rules/experimental/bash-curl-insecure/negative.sh
+        expected_start_line: 2
+        expected_end_line: 2

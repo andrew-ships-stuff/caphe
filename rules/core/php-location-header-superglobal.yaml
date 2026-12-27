@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: MIT
+rules:
+  - id: caphe.php.redirect.location-header-superglobal
+    message: A request parameter controls an HTTP Location header; constrain redirect destinations.
+    severity: WARNING
+    languages: [php]
+    patterns:
+      - pattern-either:
+          - pattern: 'header("Location: " . $_GET[$KEY])'
+          - pattern: 'header("Location: " . $_POST[$KEY])'
+          - pattern: 'header("Location: " . $_REQUEST[$KEY])'
+    metadata:
+      owner: Caphe
+      supported_engine: "2.2.0"
+      provenance: Original Caphe rule
+      license: MIT
+      rationale: PHP sends a Location header to the client as a redirect, and a request parameter can choose an external destination.
+      severity_rationale: The pattern proves direct request input in the header but does not establish route reachability or prior validation.
+      fixtures:
+        positive: tests/fixtures/rules/core/php-location-header-superglobal/positive.php
+        negative: tests/fixtures/rules/core/php-location-header-superglobal/negative.php
+        expected_start_line: 3
+        expected_end_line: 3

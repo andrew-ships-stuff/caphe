@@ -4,7 +4,9 @@
 
 The supported API is `caphe.dev/v1alpha1`, kind `SecurityWorkflow`, with a `repository` target and a non-empty task list. Task IDs and `metadata.name` must match `^[a-z][a-z0-9_-]{0,63}$`. `uses` must resolve to a statically registered adapter; dynamic plugin loading is intentionally unsupported.
 
-`caphe:standalone` is available only in the separately built macOS/Linux standalone executable. It uses the five default scanners and four original Go, Python, and JavaScript rules supplied by Caphe. Its `network: disabled` policy is recorded in the workflow but is not an OS-enforced network sandbox. The regular `caphe:default` workflow still names the upstream `p/security-audit` registry ruleset.
+`caphe:standalone` is available only in the separately built macOS/Linux standalone executable. It uses the five default scanners and the same reviewed `caphe:rules-core` pack as the ordinary `caphe:default` workflow. Its `network: disabled` policy is recorded in the workflow but is not an OS-enforced network sandbox. Explicit remote registry presets remain available in custom workflows.
+
+New `v1alpha3` locks record `rulePack` reference, status, version, SHA-256 digest, rule count, and engine version. A local rule file can be pinned by supplying an explicit `rulesetDigest`; without it, its identity is marked unpinned. Explicit remote presets (`p/`, `r/`, `s/`, URL, or `auto`) are marked unpinned and cannot claim rule-content reproducibility. Existing `v1alpha2` locks fail with instructions to recompile; `caphe:standalone-rules` requires migration to `caphe:rules-core`. Neither is silently substituted. To migrate, compare the selected rules and findings, then recompile the workflow with `ruleset: caphe:rules-core`.
 
 Compilation sorts tasks and dependency lists, pins adapter contract versions, records external-version detection requirements, and hashes canonical JSON with the digest field blank. Timestamps are not part of the lock. `caphe validate` recomputes the hash and rejects adapter-version drift.
 
@@ -48,7 +50,7 @@ Workflows resolve as a file path or `caphe:<name>` against the embedded bundle i
 
 | Reference | Metadata | Tasks |
 | --- | --- | --- |
-| `caphe:default` | `baseline-appsec` 1.0.0 | `sast` (Opengrep, upstream `p/security-audit` ruleset), `sbom` (Syft, CycloneDX JSON), `dependencies` (Grype — `needs: [sbom]`, consuming `${tasks.sbom.outputs.sbom}`), `secrets` (Gitleaks), `git-workflows` (Poutine) — all `optional` — then `core.normalize` and `core.correlate`. Defaults: 300s task timeout, no retries. Missing scanners degrade to `skipped` tasks and the audit reports `incomplete` coverage. |
+| `caphe:default` | `baseline-appsec` 1.0.0 | `sast` (Opengrep, embedded `caphe:rules-core` pack), `sbom` (Syft, CycloneDX JSON), `dependencies` (Grype — `needs: [sbom]`, consuming `${tasks.sbom.outputs.sbom}`), `secrets` (Gitleaks), `git-workflows` (Poutine) — all `optional` — then `core.normalize` and `core.correlate`. Defaults: 300s task timeout, no retries. Missing scanners degrade to `skipped` tasks and the audit reports `incomplete` coverage. |
 | `caphe:demo-local` | `local-demo` 1.0.0 | required `sast` (Opengrep) + `sbom` (Syft), then normalize/correlate. Its Opengrep rule is stored with the target, so the demo fetches no ruleset. |
 | `caphe:git-security` | `git-workflow-security` 1.0.0 | required `git-workflows` (Poutine), then normalize/correlate. Used by the GitHub CI template in [github-ci.md](github-ci.md). |
 
@@ -56,7 +58,7 @@ Workflows resolve as a file path or `caphe:<name>` against the embedded bundle i
 
 ## Lockfiles
 
-`caphe compile WORKFLOW -o lock.json` emits the canonical lock (`caphe.dev/lock/v1alpha2`), and `caphe validate lock.json` revalidates it. Recompile older `v1alpha1` locks; their artifact handoff was not bound to the declared reference.
+`caphe compile WORKFLOW -o lock.json` emits the canonical lock (`caphe.dev/lock/v1alpha3`), and `caphe validate lock.json` revalidates it. Recompile older `v1alpha1` or `v1alpha2` locks; earlier schemas did not pin the embedded rule content.
 
 - `schemaVersion`, workflow metadata, target, policies, and canonical task order.
 - Per task: adapter ID, pinned `adapterVersion`, sorted `needs`/`optionalNeeds`, `optional`, `with`, runtime policy (default timeout 300s, maximum 3600s; retries 0–5; backoff default 250ms), resources, external-version recording, and I/O schemas.

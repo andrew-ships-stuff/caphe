@@ -1,0 +1,166 @@
+rules:
+    - id: caphe.python.injection.eval
+      message: Eval executes a Python expression; review the data source.
+      severity: WARNING
+      languages: [python]
+      patterns:
+        - pattern: eval($EXPR)
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: Eval interprets input as Python code.
+        severity_rationale: The expression may be a fixed trusted constant.
+        fixtures:
+            positive: tests/fixtures/rules/core/python-eval/positive.py
+            negative: tests/fixtures/rules/core/python-eval/negative.py
+            expected_start_line: 2
+            expected_end_line: 2
+    - id: caphe.python.tempfile.insecure-mktemp
+      message: A temporary file name is generated without creating the file, leaving a race window.
+      severity: WARNING
+      languages: [python]
+      patterns:
+        - pattern: tempfile.mktemp(...)
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: The returned path can be created by another process before it is used.
+        severity_rationale: The pattern does not establish that the path is later used unsafely.
+        fixtures:
+            positive: tests/fixtures/rules/core/python-insecure-mktemp/positive.py
+            negative: tests/fixtures/rules/core/python-insecure-mktemp/negative.py
+            expected_start_line: 5
+            expected_end_line: 5
+    - id: caphe.python.deserialization.pickle-load
+      message: Pickle file deserialization can execute code; review the origin of the stream.
+      severity: WARNING
+      languages: [python]
+      patterns:
+        - pattern: pickle.load($STREAM)
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: Loading a pickle stream can invoke attacker-selected object reconstruction behavior.
+        severity_rationale: The pattern does not establish that the stream is untrusted.
+        fixtures:
+            positive: tests/fixtures/rules/core/python-pickle-load/positive.py
+            negative: tests/fixtures/rules/core/python-pickle-load/negative.py
+            expected_start_line: 3
+            expected_end_line: 3
+    - id: caphe.python.deserialization.pickle-loads
+      message: Pickle deserialization can execute code; review the origin of these bytes.
+      severity: WARNING
+      languages: [python]
+      patterns:
+        - pattern: pickle.loads($DATA)
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: Pickle payloads can encode object reconstruction behavior.
+        severity_rationale: The pattern does not prove that untrusted bytes are used.
+        fixtures:
+            positive: tests/fixtures/rules/core/python-pickle-loads/positive.py
+            negative: tests/fixtures/rules/core/python-pickle-loads/negative.py
+            expected_start_line: 3
+            expected_end_line: 3
+    - id: caphe.python.path-traversal.request-path-join-open
+      message: A request argument is joined into a path opened on disk; validate the resolved path.
+      severity: WARNING
+      languages: [python]
+      patterns:
+        - pattern: open(os.path.join($BASE, request.args[$KEY]), ...)
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: Direct request-controlled path segments can escape the intended directory.
+        severity_rationale: The pattern does not establish missing validation elsewhere in the handler.
+        fixtures:
+            positive: tests/fixtures/rules/core/python-request-path-join-open/positive.py
+            negative: tests/fixtures/rules/core/python-request-path-join-open/negative.py
+            expected_start_line: 5
+            expected_end_line: 5
+    - id: caphe.python.tls.request-verify-false
+      message: TLS certificate verification is disabled for this request.
+      severity: ERROR
+      languages: [python]
+      patterns:
+        - pattern: $FN($URL, verify=False)
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: verify=False disables certificate and hostname checks for the call.
+        severity_rationale: The call itself removes a transport security check, though exploitability depends on use.
+        fixtures:
+            positive: tests/fixtures/rules/core/python-request-verify-false/positive.py
+            negative: tests/fixtures/rules/core/python-request-verify-false/negative.py
+            expected_start_line: 5
+            expected_end_line: 5
+    - id: caphe.python.shell-command
+      message: A subprocess runs through a shell; review whether untrusted input can reach the command.
+      severity: WARNING
+      languages: [python]
+      patterns:
+        - pattern: 'subprocess.run(..., shell=True, ...)'
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: A shell interprets metacharacters in the command.
+        severity_rationale: The pattern does not establish attacker control.
+        fixtures:
+            positive: tests/fixtures/rules/core/python-shell-command/positive.py
+            negative: tests/fixtures/rules/core/python-shell-command/negative.py
+            expected_start_line: 3
+            expected_end_line: 3
+    - id: caphe.python.sql.query-format
+      message: Query text is built with string formatting; review input and use parameters.
+      severity: WARNING
+      languages: [python]
+      patterns:
+        - pattern-either:
+            - pattern: $CURSOR.execute(f"...")
+            - pattern: $CURSOR.execute($Q % $A)
+            - pattern: $CURSOR.execute($Q.format($A))
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: Interpolated or formatted query text bypasses parameter binding.
+        severity_rationale: The pattern does not prove the interpolated value is untrusted.
+        fixtures:
+            positive: tests/fixtures/rules/core/python-sql-query-format/positive.py
+            negative: tests/fixtures/rules/core/python-sql-query-format/negative.py
+            expected_start_line: 2
+            expected_end_line: 2
+    - id: caphe.python.tls.unverified-ssl-context
+      message: An SSL context that skips certificate verification is created.
+      severity: ERROR
+      languages: [python]
+      patterns:
+        - pattern: ssl._create_unverified_context(...)
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: This helper returns a context with certificate verification disabled.
+        severity_rationale: The context itself removes a transport security check, though exploitability depends on use.
+        fixtures:
+            positive: tests/fixtures/rules/core/python-unverified-ssl-context/positive.py
+            negative: tests/fixtures/rules/core/python-unverified-ssl-context/negative.py
+            expected_start_line: 6
+            expected_end_line: 6

@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: MIT
+rules:
+  - id: caphe.r.injection.eval-parse
+    message: Parsed text is evaluated as R code; review the data source.
+    severity: WARNING
+    languages: [r]
+    patterns:
+      - pattern: eval(parse(text = $X))
+    metadata:
+      owner: Caphe
+      supported_engine: "2.2.0"
+      provenance: Original Caphe rule
+      license: MIT
+      rationale: eval(parse(text=...)) interprets input as R code.
+      severity_rationale: The text may be a fixed trusted constant.
+      fixtures:
+        positive: tests/fixtures/rules/experimental/r-eval-parse/positive.r
+        negative: tests/fixtures/rules/experimental/r-eval-parse/negative.r
+        expected_start_line: 2
+        expected_end_line: 2

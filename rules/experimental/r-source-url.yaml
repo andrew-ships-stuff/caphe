@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: MIT
+rules:
+  - id: caphe.r.execution.source-url
+    message: R sources code from a URL connection; verify its provenance before execution.
+    severity: WARNING
+    languages: [r]
+    patterns:
+      - pattern: source(url($ADDRESS))
+    metadata:
+      owner: Caphe
+      supported_engine: "2.2.0"
+      provenance: Original Caphe rule
+      license: MIT
+      rationale: source parses and evaluates R code read from its connection, and url opens a URL connection.
+      severity_rationale: The URL may identify trusted content, and this pattern does not establish who controls it.
+      fixtures:
+        positive: tests/fixtures/rules/experimental/r-source-url/positive.r
+        negative: tests/fixtures/rules/experimental/r-source-url/negative.r
+        expected_start_line: 2
+        expected_end_line: 2

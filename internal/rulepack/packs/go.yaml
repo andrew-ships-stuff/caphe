@@ -1,0 +1,113 @@
+rules:
+    - id: caphe.go.redirect.request-query
+      message: A request query value is used directly as an HTTP redirect destination.
+      severity: WARNING
+      languages: [go]
+      patterns:
+        - pattern: 'http.Redirect($W, $R, $R.URL.Query().Get($KEY), $CODE)'
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: Redirect accepts absolute destinations, so a query value can send the browser to an outside origin.
+        severity_rationale: A surrounding validation or allowlist may constrain the value; the matched call alone does not prove an open redirect.
+        fixtures:
+            positive: tests/fixtures/rules/core/go-request-query-redirect/positive.go
+            negative: tests/fixtures/rules/core/go-request-query-redirect/negative.go
+            expected_start_line: 6
+            expected_end_line: 6
+    - id: caphe.go.shell-command
+      message: A shell runs a command string; review whether untrusted input can reach it.
+      severity: WARNING
+      languages: [go]
+      patterns:
+        - pattern: exec.Command("sh", "-c", $CMD)
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: A shell command string can interpret metacharacters.
+        severity_rationale: The pattern does not establish attacker control.
+        fixtures:
+            positive: tests/fixtures/rules/core/go-shell-command/positive.go
+            negative: tests/fixtures/rules/core/go-shell-command/negative.go
+            expected_start_line: 5
+            expected_end_line: 5
+    - id: caphe.go.sql.query-concat
+      message: SQL query text is assembled by concatenation; review input and use parameters.
+      severity: WARNING
+      languages: [go]
+      patterns:
+        - pattern-either:
+            - pattern: $DB.Query($A + $B, ...)
+            - pattern: $DB.Exec($A + $B, ...)
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: Concatenation into query text can bypass parameter binding.
+        severity_rationale: The pattern does not prove either operand is untrusted.
+        fixtures:
+            positive: tests/fixtures/rules/core/go-sql-query-concat/positive.go
+            negative: tests/fixtures/rules/core/go-sql-query-concat/negative.go
+            expected_start_line: 5
+            expected_end_line: 5
+    - id: caphe.go.sql.query-sprintf
+      message: Query text is built with fmt.Sprintf; review input and use parameters.
+      severity: WARNING
+      languages: [go]
+      patterns:
+        - pattern-either:
+            - pattern: $DB.Query(fmt.Sprintf($FMT, ...))
+            - pattern: $DB.Exec(fmt.Sprintf($FMT, ...))
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: Formatting values into query text bypasses parameter binding.
+        severity_rationale: The pattern does not prove either operand is untrusted.
+        fixtures:
+            positive: tests/fixtures/rules/core/go-sql-query-sprintf/positive.go
+            negative: tests/fixtures/rules/core/go-sql-query-sprintf/negative.go
+            expected_start_line: 9
+            expected_end_line: 9
+    - id: caphe.go.injection.template-html
+      message: A string is marked as trusted HTML; review whether it can contain untrusted input.
+      severity: WARNING
+      languages: [go]
+      patterns:
+        - pattern: template.HTML($X)
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: html/template renders template.HTML content without escaping.
+        severity_rationale: The wrapped value may be a fixed trusted constant.
+        fixtures:
+            positive: tests/fixtures/rules/core/go-template-html/positive.go
+            negative: tests/fixtures/rules/core/go-template-html/negative.go
+            expected_start_line: 6
+            expected_end_line: 6
+    - id: caphe.go.tls-verification-disabled
+      message: TLS certificate verification is disabled for this client.
+      severity: ERROR
+      languages: [go]
+      patterns:
+        - pattern: 'tls.Config{..., InsecureSkipVerify: true, ...}'
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: InsecureSkipVerify disables the default certificate and hostname checks.
+        severity_rationale: The setting itself removes a transport security check, though exploitability depends on use.
+        fixtures:
+            positive: tests/fixtures/rules/core/go-tls-verification-disabled/positive.go
+            negative: tests/fixtures/rules/core/go-tls-verification-disabled/negative.go
+            expected_start_line: 5
+            expected_end_line: 5

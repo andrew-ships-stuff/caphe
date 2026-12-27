@@ -177,13 +177,84 @@ spec:
 				if err != nil {
 					t.Fatal(err)
 				}
-				if p.SchemaVersion != "caphe.dev/lock/v1alpha2" {
+				if p.SchemaVersion != "caphe.dev/lock/v1alpha3" {
 					t.Fatalf("schema version = %q", p.SchemaVersion)
 				}
 				return
 			}
 			if err == nil || !strings.Contains(err.Error(), tc.want) {
 				t.Fatalf("got %v, want %q", err, tc.want)
+			}
+		})
+	}
+}
+
+func TestOpengrepRulePackLockIdentity(t *testing.T) {
+	registry := adapters.NewRegistry(adapters.NewScanner("scanner.opengrep", "opengrep"))
+	base := `apiVersion: caphe.dev/v1alpha1
+kind: SecurityWorkflow
+metadata: {name: test, version: "1"}
+spec: {target: {type: repository}, tasks: [{id: sast, uses: scanner.opengrep}]}
+`
+	w, err := workflow.Parse([]byte(base))
+	if err != nil {
+		t.Fatal(err)
+	}
+	plan, err := New(registry).Compile(w)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pack := plan.Tasks[0].RulePack
+	if pack == nil || pack.Reference != "caphe:rules-core" || pack.Status != "pinned" || !strings.HasPrefix(pack.Digest, "sha256:") || pack.RuleCount == 0 || pack.EngineVersion == "" {
+		t.Fatalf("missing bundled pack identity: %+v", pack)
+	}
+	if err := ValidateLock(plan, registry); err != nil {
+		t.Fatalf("valid lock rejected: %v", err)
+	}
+	copy := *plan
+	copy.Tasks = append([]PlanTask(nil), plan.Tasks...)
+	corrupt := *pack
+	corrupt.Digest = "sha256:" + strings.Repeat("0", 64)
+	copy.Tasks[0].RulePack = &corrupt
+	copy.Digest, err = Digest(&copy)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ValidateLock(&copy, registry); err == nil {
+		t.Fatal("rehashed lock with false pack digest accepted")
+	}
+	legacy := *plan
+	legacy.SchemaVersion = "caphe.dev/lock/v1alpha2"
+	if err := ValidateLock(&legacy, registry); err == nil || !strings.Contains(err.Error(), "Recompile") {
+		t.Fatalf("old lock did not receive migration instructions: %v", err)
+	}
+}
+
+func TestOpengrepExternalRuleIdentity(t *testing.T) {
+	for _, tc := range []struct {
+		name, ref, digest, status, wantError string
+	}{
+		{"local unpinned", "rules.yaml", "", "unpinned", ""},
+		{"local pinned", "rules.yaml", "sha256:" + strings.Repeat("a", 64), "pinned", ""},
+		{"remote unpinned", "p/security-audit", "", "unpinned", ""},
+		{"remote digest rejected", "p/security-audit", "sha256:" + strings.Repeat("a", 64), "", "cannot be verified"},
+		{"URL digest rejected", "https://example.org/rules.yaml", "sha256:" + strings.Repeat("a", 64), "", "cannot be verified"},
+		{"old standalone rejected", "caphe:standalone-rules", "", "", "recompile"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			cfg := map[string]any{"ruleset": tc.ref}
+			if tc.digest != "" {
+				cfg["rulesetDigest"] = tc.digest
+			}
+			identity, err := ruleIdentity("scanner.opengrep", cfg)
+			if tc.wantError != "" {
+				if err == nil || !strings.Contains(err.Error(), tc.wantError) {
+					t.Fatalf("got %v, want %q", err, tc.wantError)
+				}
+				return
+			}
+			if err != nil || identity.Status != tc.status || identity.Digest != tc.digest {
+				t.Fatalf("unexpected identity %+v: %v", identity, err)
 			}
 		})
 	}

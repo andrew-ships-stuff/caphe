@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: MIT
+rules:
+  - id: caphe.lua.injection.dynamic-load
+    message: A value is compiled as Lua code; review the data source and whether the chunk is executed.
+    severity: WARNING
+    languages: [lua]
+    patterns:
+      - pattern: load($CODE)
+    metadata:
+      owner: Caphe
+      supported_engine: "2.2.0"
+      provenance: Original Caphe rule
+      license: MIT
+      rationale: load compiles its argument as Lua code and returns a function that can execute it.
+      severity_rationale: The pattern proves dynamic code compilation but cannot establish execution or attacker control.
+      fixtures:
+        positive: tests/fixtures/rules/experimental/lua-dynamic-load/positive.lua
+        negative: tests/fixtures/rules/experimental/lua-dynamic-load/negative.lua
+        expected_start_line: 3
+        expected_end_line: 3

@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: MIT
+rules:
+  - id: caphe.php.output.echo-superglobal
+    message: A request parameter is emitted directly; encode it for its output context.
+    severity: INFO
+    languages: [php]
+    patterns:
+      - pattern-either:
+          - pattern: 'echo $_GET[$KEY];'
+          - pattern: 'echo $_POST[$KEY];'
+          - pattern: 'echo $_REQUEST[$KEY];'
+    metadata:
+      owner: Caphe
+      supported_engine: "2.2.0"
+      provenance: Original Caphe rule
+      license: MIT
+      rationale: Direct output of request data in an HTML response can be interpreted as markup or script.
+      severity_rationale: The pattern does not prove the response is HTML or that a framework has not applied output encoding.
+      fixtures:
+        positive: tests/fixtures/rules/experimental/php-echo-superglobal/positive.php
+        negative: tests/fixtures/rules/experimental/php-echo-superglobal/negative.php
+        expected_start_line: 3
+        expected_end_line: 3

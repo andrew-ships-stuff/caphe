@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: MIT
+rules:
+  - id: caphe.ocaml.injection.sys-command
+    message: A shell command is executed from OCaml; review whether untrusted input can reach it.
+    severity: WARNING
+    languages: [ocaml]
+    patterns:
+      - pattern: Sys.command($CMD)
+    metadata:
+      owner: Caphe
+      supported_engine: "2.2.0"
+      provenance: Original Caphe rule
+      license: MIT
+      rationale: Sys.command passes command text to a shell.
+      severity_rationale: The pattern does not establish attacker control.
+      fixtures:
+        positive: tests/fixtures/rules/experimental/ocaml-sys-command/positive.ml
+        negative: tests/fixtures/rules/experimental/ocaml-sys-command/negative.ml
+        expected_start_line: 2
+        expected_end_line: 2

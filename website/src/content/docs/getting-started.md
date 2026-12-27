@@ -24,7 +24,7 @@ Caphe publishes ordinary release archives for macOS, Linux, and Windows, plus a 
 
    On Linux or Windows, download the matching archive from [GitHub Releases](https://github.com/andrew-ships-stuff/caphe/releases) and extract it. For a source build, clone the repository and run `go build -o caphe ./cmd/caphe` with Go 1.27 or newer.
 
-   On macOS or Linux, `make install` builds and installs Caphe and calls `install-tools` for the checksum-pinned managed set: Opengrep, Poutine, actionlint, Syft, Grype, Gitleaks, and `llama.cpp`. The default destination is `${XDG_CACHE_HOME:-$HOME/.cache}/caphe/bin`. Use `TOOLS=syft,grype` for a subset; `CAPHE_TOOL_BIN` sets the managed tool destination. On Windows, the ordinary archive includes a PowerShell installer used by `caphe setup --install`. Use `make build` to build only Caphe. The default Opengrep ruleset still requires network access.
+   On macOS or Linux, `make install` builds and installs Caphe and calls `install-tools` for the checksum-pinned managed set: Opengrep, Poutine, actionlint, Syft, Grype, Gitleaks, and `llama.cpp`. The default destination is `${XDG_CACHE_HOME:-$HOME/.cache}/caphe/bin`. Use `TOOLS=syft,grype` for a subset; `CAPHE_TOOL_BIN` sets the managed tool destination. On Windows, the ordinary archive includes a PowerShell installer used by `caphe setup --install`. Use `make build` to build only Caphe. The default `caphe:rules-core` pack is embedded and requires no rule-registry access.
 
 2. **Complete first-run setup**
 

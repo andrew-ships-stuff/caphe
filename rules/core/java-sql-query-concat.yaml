@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: MIT
+rules:
+  - id: caphe.java.sql.query-concat
+    message: SQL statement text is assembled by concatenation; review input and use parameters.
+    severity: WARNING
+    languages: [java]
+    patterns:
+      - pattern-either:
+          - pattern: $STMT.executeQuery($A + $B)
+          - pattern: $STMT.executeUpdate($A + $B)
+    metadata:
+      owner: Caphe
+      supported_engine: "2.2.0"
+      provenance: Original Caphe rule
+      license: MIT
+      rationale: Concatenation into statement text bypasses parameter binding.
+      severity_rationale: The pattern does not prove either operand is untrusted.
+      fixtures:
+        positive: tests/fixtures/rules/core/java-sql-query-concat/positive.java
+        negative: tests/fixtures/rules/core/java-sql-query-concat/negative.java
+        expected_start_line: 5
+        expected_end_line: 5

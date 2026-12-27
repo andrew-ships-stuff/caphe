@@ -12,7 +12,7 @@ const principles = [
   { icon: Laptop, title: 'Portable foundations', text: 'Standard builds cover macOS, Linux, and Windows, with upstream scanner asset limits. A separate macOS/Linux standalone build embeds five scanners and offline first-run data. Self-hosted templates cover Docker Compose, EKS, ECS, SQS-triggered Lambda, and fixed-target Temporal workers. A Cloudflare Worker can proxy the authenticated cluster API to a separately hosted Caphe service.' }
 ];
 const integrations = [
-  { icon: ScanSearch, name: 'Opengrep', category: 'SAST', status: 'available', text: 'JSON scan output with source locations and complete result preservation.' },
+  { icon: ScanSearch, name: 'Opengrep', category: 'SAST', status: 'available', text: 'Embedded, digest-pinned Caphe core rules; JSON findings retain source locations and scanner evidence. Coverage follows tested patterns.' },
   { icon: Boxes, name: 'Syft', category: 'SBOM', status: 'available', text: 'CycloneDX JSON or Syft JSON with raw SBOM retention.' },
   { icon: PackageSearch, name: 'Grype', category: 'SCA', status: 'available', text: 'Dependency findings normalized from a supplied SBOM artifact.' },
   { icon: KeyRound, name: 'Gitleaks', category: 'Secrets', status: 'available', text: 'Redacted JSON mode with secret material excluded from normalized properties.' },

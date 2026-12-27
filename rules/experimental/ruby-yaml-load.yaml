@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: MIT
+rules:
+  - id: caphe.ruby.deserialization.yaml-load
+    message: YAML is loaded with a constructor that can create Ruby objects; review the data source.
+    severity: WARNING
+    languages: [ruby]
+    patterns:
+      - pattern: YAML.load($DATA)
+    metadata:
+      owner: Caphe
+      supported_engine: "2.2.0"
+      provenance: Original Caphe rule
+      license: MIT
+      rationale: YAML.load can instantiate arbitrary Ruby objects depending on the Psych version and options.
+      severity_rationale: Modern Psych defaults are safer; this rule is experimental pending broader calibration.
+      fixtures:
+        positive: tests/fixtures/rules/experimental/ruby-yaml-load/positive.rb
+        negative: tests/fixtures/rules/experimental/ruby-yaml-load/negative.rb
+        expected_start_line: 2
+        expected_end_line: 2

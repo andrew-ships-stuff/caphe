@@ -32,6 +32,20 @@ jobs:
         run: go vet ./...
       - name: Build
         run: go build ./cmd/caphe
+      - name: Verify Caphe rules with pinned Opengrep (macOS/Linux)
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          bash scripts/install-tools.sh --tools opengrep --bin-dir "$RUNNER_TEMP/caphe-rule-tools"
+          CAPHE_TEST_OPENGREP_BIN="$RUNNER_TEMP/caphe-rule-tools/opengrep" go test ./internal/rulepack -run '^(TestRealRuleFixtures|TestRealRegressionBaseline)$' -count=1
+      - name: Verify Caphe rules with pinned Opengrep (Windows amd64)
+        if: runner.os == 'Windows' && runner.arch == 'X64'
+        shell: pwsh
+        run: |
+          $binDir = Join-Path $env:RUNNER_TEMP 'caphe-rule-tools'
+          & ./scripts/install-tools.ps1 -Tools opengrep -BinDir $binDir
+          $env:CAPHE_TEST_OPENGREP_BIN = Join-Path $binDir 'opengrep.exe'
+          go test ./internal/rulepack -run '^(TestRealRuleFixtures|TestRealRegressionBaseline)$' -count=1
       - name: Install and run pinned Zizmor (macOS/Linux)
         if: runner.os != 'Windows'
         shell: bash

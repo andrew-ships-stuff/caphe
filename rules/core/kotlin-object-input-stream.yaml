@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: MIT
+rules:
+  - id: caphe.kotlin.deserialization.object-input-stream
+    message: An object is deserialized with Java native serialization; review the origin of these bytes.
+    severity: WARNING
+    languages: [kotlin]
+    patterns:
+      - pattern: $IOS.readObject()
+    metadata:
+      owner: Caphe
+      supported_engine: "2.2.0"
+      provenance: Original Caphe rule
+      license: MIT
+      rationale: Native deserialization can instantiate gadget classes from the byte stream.
+      severity_rationale: The stream may come from a trusted source; readObject is matched by call shape, not receiver type.
+      fixtures:
+        positive: tests/fixtures/rules/core/kotlin-object-input-stream/positive.kt
+        negative: tests/fixtures/rules/core/kotlin-object-input-stream/negative.kt
+        expected_start_line: 5
+        expected_end_line: 5

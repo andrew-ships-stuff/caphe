@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: MIT
+rules:
+  - id: caphe.javascript.injection.eval
+    message: Eval executes JavaScript text; review the data source.
+    severity: WARNING
+    languages: [javascript]
+    patterns:
+      - pattern: eval($EXPR)
+    metadata:
+      owner: Caphe
+      supported_engine: "2.2.0"
+      provenance: Original Caphe rule
+      license: MIT
+      rationale: Eval interprets input as JavaScript code.
+      severity_rationale: The expression may be a fixed trusted constant.
+      fixtures:
+        positive: tests/fixtures/rules/core/javascript-eval/positive.js
+        negative: tests/fixtures/rules/core/javascript-eval/negative.js
+        expected_start_line: 1
+        expected_end_line: 1

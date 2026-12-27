@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: MIT
+rules:
+  - id: caphe.go.shell-command
+    message: A shell runs a command string; review whether untrusted input can reach it.
+    severity: WARNING
+    languages: [go]
+    patterns:
+      - pattern: exec.Command("sh", "-c", $CMD)
+    metadata:
+      owner: Caphe
+      supported_engine: "2.2.0"
+      provenance: Original Caphe rule
+      license: MIT
+      rationale: A shell command string can interpret metacharacters.
+      severity_rationale: The pattern does not establish attacker control.
+      fixtures:
+        positive: tests/fixtures/rules/core/go-shell-command/positive.go
+        negative: tests/fixtures/rules/core/go-shell-command/negative.go
+        expected_start_line: 5
+        expected_end_line: 5

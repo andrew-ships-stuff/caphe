@@ -267,9 +267,13 @@ printf '%s\n' '{"runs":[{"results":[{"ruleId":"untrusted-checkout-exec","level":
 		Coverage      struct {
 			Complete bool `json:"complete"`
 			Scanners []struct {
+				Scanner      string `json:"scanner"`
 				Status       string `json:"status"`
 				Availability string `json:"availability"`
 				ToolVersion  string `json:"toolVersion"`
+				PackVersion  string `json:"packVersion"`
+				PackDigest   string `json:"packDigest"`
+				RuleCount    int    `json:"ruleCount"`
 			} `json:"scanners"`
 		} `json:"coverage"`
 		Findings []struct {
@@ -293,6 +297,9 @@ printf '%s\n' '{"runs":[{"results":[{"ruleId":"untrusted-checkout-exec","level":
 	for _, scanner := range bundle.Coverage.Scanners {
 		if scanner.Status != "succeeded" || scanner.Availability != "available" || scanner.ToolVersion == "" {
 			t.Fatalf("unexpected scanner coverage: %+v", scanner)
+		}
+		if scanner.Scanner == "scanner.opengrep" && (scanner.PackVersion == "" || !strings.HasPrefix(scanner.PackDigest, "sha256:") || scanner.RuleCount == 0) {
+			t.Fatalf("audit did not record pinned Opengrep pack: %+v", scanner)
 		}
 	}
 	tools := map[string]bool{}

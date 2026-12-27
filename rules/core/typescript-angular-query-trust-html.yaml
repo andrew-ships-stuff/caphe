@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: MIT
+rules:
+  - id: caphe.typescript.xss.angular-query-trust-html
+    message: An Angular HTML trust bypass receives a route query value directly; do not mark user input as trusted HTML.
+    severity: WARNING
+    languages: [typescript]
+    patterns:
+      - pattern: $SANITIZER.bypassSecurityTrustHtml($ROUTE.snapshot.queryParams[$KEY])
+    metadata:
+      owner: Caphe
+      supported_engine: "2.2.0"
+      provenance: Original Caphe rule
+      license: MIT
+      rationale: Angular skips HTML sanitization for values passed through this trust bypass while route query values are user controlled.
+      severity_rationale: Template binding and browser policy still determine the effect; this pattern does not inspect either.
+      fixtures:
+        positive: tests/fixtures/rules/core/typescript-angular-query-trust-html/positive.ts
+        negative: tests/fixtures/rules/core/typescript-angular-query-trust-html/negative.ts
+        expected_start_line: 2
+        expected_end_line: 2

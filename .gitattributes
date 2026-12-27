@@ -1,0 +1,4 @@
+# Keep digest-pinned rule packs and their source fixtures byte-identical across checkouts.
+rules/** text eol=lf
+internal/rulepack/packs/** text eol=lf
+tests/fixtures/rules/** text eol=lf

@@ -13,9 +13,9 @@ The adapter discovers `opengrep`, runs `scan --json --config RULESET .`, parses 
 - id: sast
   uses: scanner.opengrep
   with:
-    ruleset: .caphe/security.yaml
+    ruleset: caphe:rules-core
 ```
 
-Install Opengrep from its upstream project and confirm discovery with `caphe tools doctor`. The ruleset may be a local path or a scanner-supported identifier. Network behavior belongs to the scanner and environment; Caphe's recorded `network: restricted` policy does not yet enforce egress.
+Install the pinned Opengrep engine with `caphe setup --install` and confirm discovery with `caphe tools doctor`. `caphe:rules-core` is embedded in the ordinary and standalone Caphe binaries; its content digest is pinned in new workflow locks and verified before execution. Custom local rules and explicit remote presets remain available. A remote preset can require network access, and Caphe's recorded `network: restricted` policy does not enforce egress. [Rule coverage](../../rules/) is limited to fixture-backed patterns.
 
 Normalized output includes tool, rule ID, title, severity, path, line, deterministic fingerprint, and provenance. Source snippets in scanner properties may be sensitive.

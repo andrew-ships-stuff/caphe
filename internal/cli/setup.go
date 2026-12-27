@@ -226,7 +226,7 @@ func selectedWorkflow(ids []string) *workflow.Workflow {
 	tasks := []workflow.Task{}
 	normalizeNeeds := []string{}
 	if selected["opengrep"] {
-		tasks = append(tasks, workflow.Task{ID: "sast", Uses: "scanner.opengrep", Optional: true, With: map[string]any{"ruleset": "p/security-audit"}})
+		tasks = append(tasks, workflow.Task{ID: "sast", Uses: "scanner.opengrep", Optional: true, With: map[string]any{"ruleset": "caphe:rules-core"}})
 		normalizeNeeds = append(normalizeNeeds, "sast")
 	}
 	if selected["syft"] {

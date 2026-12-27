@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: MIT
+rules:
+  - id: caphe.crystal.path-traversal.query-param-file-read
+    message: An HTTP query parameter is used directly as a file path; constrain the file selection.
+    severity: WARNING
+    languages: [crystal]
+    patterns:
+      - pattern: File.read($CTX.request.query_params[$KEY])
+    metadata:
+      owner: Caphe
+      supported_engine: "2.2.0"
+      provenance: Original Caphe rule
+      license: MIT
+      rationale: File.read opens its path argument and a query parameter can name files outside an intended directory.
+      severity_rationale: The pattern does not prove route reachability or whether authorization and path validation happen elsewhere.
+      fixtures:
+        positive: tests/fixtures/rules/experimental/crystal-query-param-file-read/positive.cr
+        negative: tests/fixtures/rules/experimental/crystal-query-param-file-read/negative.cr
+        expected_start_line: 2
+        expected_end_line: 2

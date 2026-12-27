@@ -1,0 +1,24 @@
+# SPDX-License-Identifier: MIT
+rules:
+  - id: caphe.csharp.crypto.weak-algorithm
+    message: A broken or weakly configured cryptographic algorithm or mode is used.
+    severity: WARNING
+    languages: [csharp]
+    patterns:
+      - pattern-either:
+          - pattern: DES.Create()
+          - pattern: RC2.Create()
+          - patterns:
+              - pattern: $AES.Mode = CipherMode.ECB
+    metadata:
+      owner: Caphe
+      supported_engine: "2.2.0"
+      provenance: Original Caphe rule
+      license: MIT
+      rationale: DES and RC2 are broken, and ECB mode leaks patterns in the plaintext.
+      severity_rationale: A weak algorithm may still be used for a non-security purpose.
+      fixtures:
+        positive: tests/fixtures/rules/core/csharp-weak-algorithm/positive.cs
+        negative: tests/fixtures/rules/core/csharp-weak-algorithm/negative.cs
+        expected_start_line: 6
+        expected_end_line: 6

@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: MIT
+rules:
+  - id: caphe.python.injection.eval
+    message: Eval executes a Python expression; review the data source.
+    severity: WARNING
+    languages: [python]
+    patterns:
+      - pattern: eval($EXPR)
+    metadata:
+      owner: Caphe
+      supported_engine: "2.2.0"
+      provenance: Original Caphe rule
+      license: MIT
+      rationale: Eval interprets input as Python code.
+      severity_rationale: The expression may be a fixed trusted constant.
+      fixtures:
+        positive: tests/fixtures/rules/core/python-eval/positive.py
+        negative: tests/fixtures/rules/core/python-eval/negative.py
+        expected_start_line: 2
+        expected_end_line: 2

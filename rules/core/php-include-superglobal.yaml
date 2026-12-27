@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: MIT
+rules:
+  - id: caphe.php.injection.include-superglobal
+    message: A request superglobal is included as a file path; validate or reject the value.
+    severity: WARNING
+    languages: [php]
+    patterns:
+      - pattern-either:
+          - pattern: include($_GET[$K])
+          - pattern: include($_POST[$K])
+          - pattern: include($_REQUEST[$K])
+          - pattern: include($_COOKIE[$K])
+          - pattern: require($_GET[$K])
+          - pattern: require($_POST[$K])
+          - pattern: require($_REQUEST[$K])
+          - pattern: require($_COOKIE[$K])
+    metadata:
+      owner: Caphe
+      supported_engine: "2.2.0"
+      provenance: Original Caphe rule
+      license: MIT
+      rationale: Including a request-controlled path can pull in attacker-chosen code or files.
+      severity_rationale: The pattern does not establish that the superglobal value is unvalidated.
+      fixtures:
+        positive: tests/fixtures/rules/core/php-include-superglobal/positive.php
+        negative: tests/fixtures/rules/core/php-include-superglobal/negative.php
+        expected_start_line: 3
+        expected_end_line: 3

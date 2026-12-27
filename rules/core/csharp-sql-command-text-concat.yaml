@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: MIT
+rules:
+  - id: caphe.csharp.sql.command-text-concat
+    message: Command text is assembled by concatenation; review input and use parameters.
+    severity: WARNING
+    languages: [csharp]
+    patterns:
+      - pattern: $CMD.CommandText = $Q + $X
+    metadata:
+      owner: Caphe
+      supported_engine: "2.2.0"
+      provenance: Original Caphe rule
+      license: MIT
+      rationale: Concatenation into command text bypasses parameter binding.
+      severity_rationale: The pattern does not prove either operand is untrusted.
+      fixtures:
+        positive: tests/fixtures/rules/core/csharp-sql-command-text-concat/positive.cs
+        negative: tests/fixtures/rules/core/csharp-sql-command-text-concat/negative.cs
+        expected_start_line: 5
+        expected_end_line: 5

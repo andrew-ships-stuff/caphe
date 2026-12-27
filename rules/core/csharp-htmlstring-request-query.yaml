@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: MIT
+rules:
+  - id: caphe.csharp.xss.htmlstring-request-query
+    message: A query value is wrapped as unencoded HTML.
+    severity: ERROR
+    languages: [csharp]
+    patterns:
+      - pattern: 'new HtmlString(Request.Query[$KEY].ToString())'
+    metadata:
+      owner: Caphe
+      supported_engine: "2.2.0"
+      provenance: Original Caphe rule
+      license: MIT
+      rationale: HtmlString bypasses ASP.NET Core HTML encoding while Request.Query is supplied by a client.
+      severity_rationale: Rendering the resulting value can execute injected markup; surrounding sanitization must be reviewed.
+      fixtures:
+        positive: tests/fixtures/rules/core/csharp-htmlstring-request-query/positive.cs
+        negative: tests/fixtures/rules/core/csharp-htmlstring-request-query/negative.cs
+        expected_start_line: 6
+        expected_end_line: 6

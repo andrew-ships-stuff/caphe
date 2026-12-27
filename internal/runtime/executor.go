@@ -32,17 +32,18 @@ const (
 )
 
 type TaskResult struct {
-	ID             string     `json:"id"`
-	Uses           string     `json:"uses,omitempty"`
-	Status         TaskStatus `json:"status"`
-	Attempts       int        `json:"attempts"`
-	ArtifactDigest string     `json:"artifactDigest,omitempty"`
-	DurationMillis int64      `json:"durationMillis"`
-	ErrorClass     string     `json:"errorClass,omitempty"`
-	Error          string     `json:"error,omitempty"`
-	FindingCount   int        `json:"findingCount"`
-	ToolVersion    string     `json:"toolVersion,omitempty"`
-	Reused         bool       `json:"reused,omitempty"`
+	ID             string                     `json:"id"`
+	Uses           string                     `json:"uses,omitempty"`
+	Status         TaskStatus                 `json:"status"`
+	Attempts       int                        `json:"attempts"`
+	ArtifactDigest string                     `json:"artifactDigest,omitempty"`
+	DurationMillis int64                      `json:"durationMillis"`
+	ErrorClass     string                     `json:"errorClass,omitempty"`
+	Error          string                     `json:"error,omitempty"`
+	FindingCount   int                        `json:"findingCount"`
+	ToolVersion    string                     `json:"toolVersion,omitempty"`
+	RulePack       *compiler.RulePackIdentity `json:"rulePack,omitempty"`
+	Reused         bool                       `json:"reused,omitempty"`
 }
 
 type TaskEvent struct {
@@ -153,7 +154,7 @@ func (e *Executor) run(ctx context.Context, plan *compiler.Plan, target, resumeI
 	planTasks := map[string]compiler.PlanTask{}
 	for _, t := range plan.Tasks {
 		planTasks[t.ID] = t
-		states[t.ID] = TaskResult{ID: t.ID, Uses: t.Uses, Status: StatusPending}
+		states[t.ID] = TaskResult{ID: t.ID, Uses: t.Uses, Status: StatusPending, RulePack: t.RulePack}
 	}
 	remaining := len(plan.Tasks)
 	for remaining > 0 {
@@ -199,7 +200,7 @@ func (e *Executor) run(ctx context.Context, plan *compiler.Plan, target, resumeI
 					if artifactErr == nil {
 						fs, findingsErr := e.db.ListFindingsForTask(ctx, id, t.ID)
 						if findingsErr == nil {
-							r := TaskResult{ID: t.ID, Uses: t.Uses, Status: StatusSucceeded, Attempts: old.Attempts, ArtifactDigest: old.ArtifactDigest, DurationMillis: old.DurationMillis, FindingCount: len(fs), ToolVersion: version, Reused: true}
+							r := TaskResult{ID: t.ID, Uses: t.Uses, Status: StatusSucceeded, Attempts: old.Attempts, ArtifactDigest: old.ArtifactDigest, DurationMillis: old.DurationMillis, FindingCount: len(fs), ToolVersion: version, RulePack: t.RulePack, Reused: true}
 							states[t.ID] = r
 							artPaths[t.ID] = path
 							findingsByTask[t.ID] = fs
@@ -270,6 +271,7 @@ func (e *Executor) run(ctx context.Context, plan *compiler.Plan, target, resumeI
 				}
 				mu.Unlock()
 				result, path, fs := e.runTask(ctx, t, abs, inputs, evidence)
+				result.RulePack = t.RulePack
 				if old, ok := oldTasks[t.ID]; ok {
 					result.Attempts += old.Attempts
 				}
@@ -387,6 +389,7 @@ func (e *Executor) runTask(parent context.Context, t compiler.PlanTask, target s
 		}
 	}
 	r.DurationMillis = time.Since(start).Milliseconds()
+	r.ToolVersion = res.Version
 	if last != nil {
 		r.ErrorClass = classify(last)
 		r.Error = last.Error()

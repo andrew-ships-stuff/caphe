@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: MIT
+rules:
+  - id: caphe.php.injection.eval
+    message: Eval executes a PHP expression; review the data source.
+    severity: WARNING
+    languages: [php]
+    patterns:
+      - pattern: eval($CODE)
+    metadata:
+      owner: Caphe
+      supported_engine: "2.2.0"
+      provenance: Original Caphe rule
+      license: MIT
+      rationale: Eval interprets input as PHP code.
+      severity_rationale: The expression may be a fixed trusted constant.
+      fixtures:
+        positive: tests/fixtures/rules/core/php-eval/positive.php
+        negative: tests/fixtures/rules/core/php-eval/negative.php
+        expected_start_line: 3
+        expected_end_line: 3

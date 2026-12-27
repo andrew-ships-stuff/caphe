@@ -87,6 +87,15 @@ try {
     } else {
       $destination = Join-Path $BinDir $binary
       Copy-Item -Path $source -Destination $destination -Force
+      if ($tool -eq "opengrep") {
+        foreach ($dependency in @("libgcc_s_seh-1.dll", "libgmp-10.dll", "libpcre2-8-0.dll", "libstdc++-6.dll", "libwinpthread-1.dll", "libzstd-1.dll")) {
+          $dependencyMatches = @(Get-ChildItem -Path $extracted -Filter $dependency -File -Recurse)
+          if ($dependencyMatches.Count -ne 1) { throw "Expected exactly one $dependency in $fileName" }
+          Copy-Item -Path $dependencyMatches[0].FullName -Destination (Join-Path $BinDir $dependency) -Force
+        }
+        $version = (& $destination --version | Out-String).Trim()
+        if ($LASTEXITCODE -ne 0 -or $version -ne "2.2.0") { throw "Installed Opengrep did not start at pinned version 2.2.0" }
+      }
     }
     Write-Host "Installed $tool $tag to $destination"
   }

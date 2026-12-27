@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: MIT
+rules:
+  - id: caphe.python.archive.tarfile-fully-trusted
+    message: Tar extraction explicitly trusts archive paths and links; review the archive source.
+    severity: WARNING
+    languages: [python]
+    patterns:
+      - pattern: $ARCHIVE.extractall(..., filter="fully_trusted")
+    metadata:
+      owner: Caphe
+      supported_engine: "2.2.0"
+      provenance: Original Caphe rule
+      license: MIT
+      rationale: The fully_trusted filter permits archive members to use path and link behavior that can write beyond the destination.
+      severity_rationale: The pattern does not prove the archive is untrusted or that the receiver is a tarfile object.
+      fixtures:
+        positive: tests/fixtures/rules/experimental/python-tarfile-fully-trusted/positive.py
+        negative: tests/fixtures/rules/experimental/python-tarfile-fully-trusted/negative.py
+        expected_start_line: 3
+        expected_end_line: 3

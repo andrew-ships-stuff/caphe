@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: MIT
+rules:
+  - id: caphe.go.crypto.weak-hash
+    message: A broken hash function is used; review whether it protects anything security-relevant.
+    severity: WARNING
+    languages: [go]
+    patterns:
+      - pattern-either:
+          - pattern: md5.New()
+          - pattern: sha1.New()
+    metadata:
+      owner: Caphe
+      supported_engine: "2.2.0"
+      provenance: Original Caphe rule
+      license: MIT
+      rationale: MD5 and SHA-1 are collision-broken and unsuitable for security purposes.
+      severity_rationale: They may still be used for checksums or non-security identifiers.
+      fixtures:
+        positive: tests/fixtures/rules/experimental/go-weak-hash/positive.go
+        negative: tests/fixtures/rules/experimental/go-weak-hash/negative.go
+        expected_start_line: 9
+        expected_end_line: 9

@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: MIT
+rules:
+  - id: caphe.php.deserialization.unserialize
+    message: Unserialize reconstructs objects from a payload; review the origin of these bytes.
+    severity: WARNING
+    languages: [php]
+    patterns:
+      - pattern: unserialize($DATA)
+    metadata:
+      owner: Caphe
+      supported_engine: "2.2.0"
+      provenance: Original Caphe rule
+      license: MIT
+      rationale: Unserialize payloads can trigger magic methods during object reconstruction.
+      severity_rationale: The pattern does not prove that untrusted bytes are used.
+      fixtures:
+        positive: tests/fixtures/rules/core/php-unserialize/positive.php
+        negative: tests/fixtures/rules/core/php-unserialize/negative.php
+        expected_start_line: 3
+        expected_end_line: 3

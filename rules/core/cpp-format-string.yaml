@@ -1,0 +1,31 @@
+# SPDX-License-Identifier: MIT
+rules:
+  - id: caphe.cpp.injection.format-string
+    message: A printf-family call uses a non-literal format string; review the data source.
+    severity: WARNING
+    languages: [cpp]
+    paths:
+      exclude: ["*.c"]
+    patterns:
+      - pattern-either:
+          - patterns:
+              - pattern: printf($FMT)
+              - pattern-not: printf("...")
+          - patterns:
+              - pattern: sprintf($BUF, $FMT)
+              - pattern-not: sprintf($BUF, "...")
+          - patterns:
+              - pattern: fprintf($STREAM, $FMT)
+              - pattern-not: fprintf($STREAM, "...")
+    metadata:
+      owner: Caphe
+      supported_engine: "2.2.0"
+      provenance: Original Caphe rule
+      license: MIT
+      rationale: A format string taken from input can read or write memory through conversion specifiers.
+      severity_rationale: The pattern does not establish attacker control of the format string.
+      fixtures:
+        positive: tests/fixtures/rules/core/cpp-format-string/positive.cpp
+        negative: tests/fixtures/rules/core/cpp-format-string/negative.cpp
+        expected_start_line: 4
+        expected_end_line: 4

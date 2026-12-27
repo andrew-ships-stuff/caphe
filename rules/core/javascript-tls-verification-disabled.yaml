@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: MIT
+rules:
+  - id: caphe.javascript.tls-verification-disabled
+    message: TLS certificate verification is disabled in these options.
+    severity: WARNING
+    languages: [javascript]
+    paths:
+      include: ["*.js"]
+    patterns:
+      - pattern: 'rejectUnauthorized: false'
+    metadata:
+      owner: Caphe
+      supported_engine: "2.2.0"
+      provenance: Original Caphe rule
+      license: MIT
+      rationale: This option disables certificate checks when passed to a Node TLS client.
+      severity_rationale: The pattern can appear in an unused object.
+      fixtures:
+        positive: tests/fixtures/rules/core/javascript-tls-verification-disabled/positive.js
+        negative: tests/fixtures/rules/core/javascript-tls-verification-disabled/negative.js
+        expected_start_line: 1
+        expected_end_line: 1

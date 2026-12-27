@@ -1,0 +1,497 @@
+rules:
+    - id: caphe.bash.tls.curl-insecure
+      message: Curl is invoked with server identity verification disabled.
+      severity: WARNING
+      languages: [bash]
+      patterns:
+        - pattern-either:
+            - pattern: curl --insecure $URL
+            - pattern: curl -k $URL
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: Curl's insecure option skips TLS certificate verification and SSH known-host checks.
+        severity_rationale: The destination may be local or test-only, and this rule does not establish network reachability.
+        fixtures:
+            positive: tests/fixtures/rules/experimental/bash-curl-insecure/positive.sh
+            negative: tests/fixtures/rules/experimental/bash-curl-insecure/negative.sh
+            expected_start_line: 2
+            expected_end_line: 2
+    - id: caphe.bash.injection.eval
+      message: Eval re-parses a shell variable as code; review the data source.
+      severity: WARNING
+      languages: [bash]
+      patterns:
+        - pattern-either:
+            - pattern: 'eval "$CMD"'
+            - pattern: 'eval $CMD'
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: Eval interprets the expanded value as shell code, including metacharacters.
+        severity_rationale: The value may be a fixed trusted constant.
+        fixtures:
+            positive: tests/fixtures/rules/experimental/bash-eval/positive.sh
+            negative: tests/fixtures/rules/experimental/bash-eval/negative.sh
+            expected_start_line: 2
+            expected_end_line: 2
+    - id: caphe.bash.injection.pipe-to-shell
+      message: Downloaded content is piped into a shell; review what is executed.
+      severity: WARNING
+      languages: [bash]
+      patterns:
+        - pattern-either:
+            - pattern: 'curl ... | sh'
+            - pattern: 'curl ... | bash'
+            - pattern: 'wget ... | sh'
+            - pattern: 'wget ... | bash'
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: Piping remote content into a shell executes whatever the endpoint serves.
+        severity_rationale: The source may be trusted and pinned; the pattern shows the execution shape.
+        fixtures:
+            positive: tests/fixtures/rules/experimental/bash-pipe-to-shell/positive.sh
+            negative: tests/fixtures/rules/experimental/bash-pipe-to-shell/negative.sh
+            expected_start_line: 2
+            expected_end_line: 2
+    - id: caphe.c.memory.unsafe-string-copy
+      message: An unbounded string copy can overflow the destination buffer.
+      severity: WARNING
+      languages: [c]
+      patterns:
+        - pattern-either:
+            - pattern: gets($BUF)
+            - pattern: strcpy($DST, $SRC)
+            - pattern: strcat($DST, $SRC)
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: These functions copy without bounds checking; gets has no bounds argument at all.
+        severity_rationale: Some uses may have provably bounded lengths, which the pattern cannot see.
+        fixtures:
+            positive: tests/fixtures/rules/experimental/c-unsafe-string-copy/positive.c
+            negative: tests/fixtures/rules/experimental/c-unsafe-string-copy/negative.c
+            expected_start_line: 4
+            expected_end_line: 4
+    - id: caphe.clojure.injection.load-string
+      message: Clojure source text is read and evaluated; review whether untrusted input can reach it.
+      severity: WARNING
+      languages: [clojure]
+      patterns:
+        - pattern: (load-string $SOURCE)
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: load-string reads and evaluates Clojure forms from a string.
+        severity_rationale: The pattern proves evaluation but cannot establish whether the source is attacker controlled.
+        fixtures:
+            positive: tests/fixtures/rules/experimental/clojure-load-string/positive.clj
+            negative: tests/fixtures/rules/experimental/clojure-load-string/negative.clj
+            expected_start_line: 4
+            expected_end_line: 4
+    - id: caphe.clojure.injection.runtime-exec
+      message: The Java runtime executes a command from Clojure; review whether untrusted input can reach it.
+      severity: WARNING
+      languages: [clojure]
+      patterns:
+        - pattern: (.exec (Runtime/getRuntime) $CMD)
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: Runtime.exec starts an external process from the given command.
+        severity_rationale: The pattern does not establish attacker control.
+        fixtures:
+            positive: tests/fixtures/rules/experimental/clojure-runtime-exec/positive.clj
+            negative: tests/fixtures/rules/experimental/clojure-runtime-exec/negative.clj
+            expected_start_line: 4
+            expected_end_line: 4
+    - id: caphe.cpp.memory.unsafe-string-copy
+      message: An unbounded string copy can overflow the destination buffer.
+      severity: WARNING
+      languages: [cpp]
+      paths:
+        exclude: ["*.c"]
+      patterns:
+        - pattern-either:
+            - pattern: gets($BUF)
+            - pattern: strcpy($DST, $SRC)
+            - pattern: strcat($DST, $SRC)
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: These functions copy without bounds checking; gets has no bounds argument at all.
+        severity_rationale: Some uses may have provably bounded lengths, which the pattern cannot see.
+        fixtures:
+            positive: tests/fixtures/rules/experimental/cpp-unsafe-string-copy/positive.cpp
+            negative: tests/fixtures/rules/experimental/cpp-unsafe-string-copy/negative.cpp
+            expected_start_line: 4
+            expected_end_line: 4
+    - id: caphe.crystal.path-traversal.query-param-file-read
+      message: An HTTP query parameter is used directly as a file path; constrain the file selection.
+      severity: WARNING
+      languages: [crystal]
+      patterns:
+        - pattern: File.read($CTX.request.query_params[$KEY])
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: File.read opens its path argument and a query parameter can name files outside an intended directory.
+        severity_rationale: The pattern does not prove route reachability or whether authorization and path validation happen elsewhere.
+        fixtures:
+            positive: tests/fixtures/rules/experimental/crystal-query-param-file-read/positive.cr
+            negative: tests/fixtures/rules/experimental/crystal-query-param-file-read/negative.cr
+            expected_start_line: 2
+            expected_end_line: 2
+    - id: caphe.crystal.injection.system-call
+      message: A subprocess is started from Crystal; review whether untrusted input can reach the command.
+      severity: WARNING
+      languages: [crystal]
+      patterns:
+        - pattern: system($CMD)
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: Kernel#system passes command text to the operating system or a shell.
+        severity_rationale: The pattern does not establish attacker control.
+        fixtures:
+            positive: tests/fixtures/rules/experimental/crystal-system-call/positive.cr
+            negative: tests/fixtures/rules/experimental/crystal-system-call/negative.cr
+            expected_start_line: 2
+            expected_end_line: 2
+    - id: caphe.go.crypto.weak-hash
+      message: A broken hash function is used; review whether it protects anything security-relevant.
+      severity: WARNING
+      languages: [go]
+      patterns:
+        - pattern-either:
+            - pattern: md5.New()
+            - pattern: sha1.New()
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: MD5 and SHA-1 are collision-broken and unsuitable for security purposes.
+        severity_rationale: They may still be used for checksums or non-security identifiers.
+        fixtures:
+            positive: tests/fixtures/rules/experimental/go-weak-hash/positive.go
+            negative: tests/fixtures/rules/experimental/go-weak-hash/negative.go
+            expected_start_line: 9
+            expected_end_line: 9
+    - id: caphe.javascript.crypto.weak-hash
+      message: A broken hash function is used; review whether it protects anything security-relevant.
+      severity: WARNING
+      languages: [javascript]
+      patterns:
+        - pattern: crypto.createHash($ALG)
+        - metavariable-regex:
+            metavariable: $ALG
+            regex: '^"?(md5|sha1|MD5|SHA-?1)"?$'
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: MD5 and SHA-1 are collision-broken and unsuitable for security purposes.
+        severity_rationale: They may still be used for checksums or non-security identifiers.
+        fixtures:
+            positive: tests/fixtures/rules/experimental/javascript-weak-hash/positive.js
+            negative: tests/fixtures/rules/experimental/javascript-weak-hash/negative.js
+            expected_start_line: 4
+            expected_end_line: 4
+    - id: caphe.lua.injection.command-exec
+      message: A shell command is executed from Lua; review whether untrusted input can reach it.
+      severity: WARNING
+      languages: [lua]
+      patterns:
+        - pattern-either:
+            - pattern: os.execute($CMD)
+            - pattern: io.popen($CMD, ...)
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: os.execute and io.popen pass command text to a shell.
+        severity_rationale: The pattern does not establish attacker control.
+        fixtures:
+            positive: tests/fixtures/rules/experimental/lua-command-exec/positive.lua
+            negative: tests/fixtures/rules/experimental/lua-command-exec/negative.lua
+            expected_start_line: 3
+            expected_end_line: 3
+    - id: caphe.lua.injection.dynamic-load
+      message: A value is compiled as Lua code; review the data source and whether the chunk is executed.
+      severity: WARNING
+      languages: [lua]
+      patterns:
+        - pattern: load($CODE)
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: load compiles its argument as Lua code and returns a function that can execute it.
+        severity_rationale: The pattern proves dynamic code compilation but cannot establish execution or attacker control.
+        fixtures:
+            positive: tests/fixtures/rules/experimental/lua-dynamic-load/positive.lua
+            negative: tests/fixtures/rules/experimental/lua-dynamic-load/negative.lua
+            expected_start_line: 3
+            expected_end_line: 3
+    - id: caphe.ocaml.deserialization.marshal-from-string
+      message: OCaml unmarshals a string into a runtime value; review whether the serialized bytes are trusted.
+      severity: WARNING
+      languages: [ocaml]
+      patterns:
+        - pattern: Marshal.from_string $BYTES $OFFSET
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: Marshal reconstructs OCaml runtime values from serialized bytes without a schema or independent trust check.
+        severity_rationale: The bytes may come from a trusted local producer; the pattern does not establish their origin.
+        fixtures:
+            positive: tests/fixtures/rules/experimental/ocaml-marshal-from-string/positive.ml
+            negative: tests/fixtures/rules/experimental/ocaml-marshal-from-string/negative.ml
+            expected_start_line: 2
+            expected_end_line: 2
+    - id: caphe.ocaml.injection.sys-command
+      message: A shell command is executed from OCaml; review whether untrusted input can reach it.
+      severity: WARNING
+      languages: [ocaml]
+      patterns:
+        - pattern: Sys.command($CMD)
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: Sys.command passes command text to a shell.
+        severity_rationale: The pattern does not establish attacker control.
+        fixtures:
+            positive: tests/fixtures/rules/experimental/ocaml-sys-command/positive.ml
+            negative: tests/fixtures/rules/experimental/ocaml-sys-command/negative.ml
+            expected_start_line: 2
+            expected_end_line: 2
+    - id: caphe.php.output.echo-superglobal
+      message: A request parameter is emitted directly; encode it for its output context.
+      severity: INFO
+      languages: [php]
+      patterns:
+        - pattern-either:
+            - pattern: 'echo $_GET[$KEY];'
+            - pattern: 'echo $_POST[$KEY];'
+            - pattern: 'echo $_REQUEST[$KEY];'
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: Direct output of request data in an HTML response can be interpreted as markup or script.
+        severity_rationale: The pattern does not prove the response is HTML or that a framework has not applied output encoding.
+        fixtures:
+            positive: tests/fixtures/rules/experimental/php-echo-superglobal/positive.php
+            negative: tests/fixtures/rules/experimental/php-echo-superglobal/negative.php
+            expected_start_line: 3
+            expected_end_line: 3
+    - id: caphe.python.archive.tarfile-fully-trusted
+      message: Tar extraction explicitly trusts archive paths and links; review the archive source.
+      severity: WARNING
+      languages: [python]
+      patterns:
+        - pattern: $ARCHIVE.extractall(..., filter="fully_trusted")
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: The fully_trusted filter permits archive members to use path and link behavior that can write beyond the destination.
+        severity_rationale: The pattern does not prove the archive is untrusted or that the receiver is a tarfile object.
+        fixtures:
+            positive: tests/fixtures/rules/experimental/python-tarfile-fully-trusted/positive.py
+            negative: tests/fixtures/rules/experimental/python-tarfile-fully-trusted/negative.py
+            expected_start_line: 3
+            expected_end_line: 3
+    - id: caphe.python.crypto.weak-hash
+      message: A broken hash function is used; review whether it protects anything security-relevant.
+      severity: WARNING
+      languages: [python]
+      patterns:
+        - pattern-either:
+            - pattern: hashlib.md5(...)
+            - pattern: hashlib.sha1(...)
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: MD5 and SHA-1 are collision-broken and unsuitable for security purposes.
+        severity_rationale: They may still be used for checksums or non-security identifiers.
+        fixtures:
+            positive: tests/fixtures/rules/experimental/python-weak-hash/positive.py
+            negative: tests/fixtures/rules/experimental/python-weak-hash/negative.py
+            expected_start_line: 5
+            expected_end_line: 5
+    - id: caphe.python.deserialization.yaml-loader
+      message: PyYAML Loader can construct Python objects from YAML data.
+      severity: WARNING
+      languages: [python]
+      patterns:
+        - pattern: yaml.load($DATA, Loader=yaml.Loader)
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: The general Loader supports Python object construction while SafeLoader limits construction to standard YAML types.
+        severity_rationale: The data may be trusted; only this explicit Loader form is covered.
+        fixtures:
+            positive: tests/fixtures/rules/experimental/python-yaml-loader/positive.py
+            negative: tests/fixtures/rules/experimental/python-yaml-loader/negative.py
+            expected_start_line: 3
+            expected_end_line: 3
+    - id: caphe.python.deserialization.yaml-unsafe-loader
+      message: YAML is loaded with a constructor that can create Python objects.
+      severity: WARNING
+      languages: [python]
+      patterns:
+        - pattern: yaml.load($DATA, Loader=yaml.UnsafeLoader)
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: UnsafeLoader can construct arbitrary Python objects from YAML data.
+        severity_rationale: The input may still be trusted; this rule is experimental pending broader API coverage.
+        fixtures:
+            positive: tests/fixtures/rules/experimental/python-yaml-unsafe-loader/positive.py
+            negative: tests/fixtures/rules/experimental/python-yaml-unsafe-loader/negative.py
+            expected_start_line: 3
+            expected_end_line: 3
+    - id: caphe.r.injection.eval-parse
+      message: Parsed text is evaluated as R code; review the data source.
+      severity: WARNING
+      languages: [r]
+      patterns:
+        - pattern: eval(parse(text = $X))
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: eval(parse(text=...)) interprets input as R code.
+        severity_rationale: The text may be a fixed trusted constant.
+        fixtures:
+            positive: tests/fixtures/rules/experimental/r-eval-parse/positive.r
+            negative: tests/fixtures/rules/experimental/r-eval-parse/negative.r
+            expected_start_line: 2
+            expected_end_line: 2
+    - id: caphe.r.execution.source-url
+      message: R sources code from a URL connection; verify its provenance before execution.
+      severity: WARNING
+      languages: [r]
+      patterns:
+        - pattern: source(url($ADDRESS))
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: source parses and evaluates R code read from its connection, and url opens a URL connection.
+        severity_rationale: The URL may identify trusted content, and this pattern does not establish who controls it.
+        fixtures:
+            positive: tests/fixtures/rules/experimental/r-source-url/positive.r
+            negative: tests/fixtures/rules/experimental/r-source-url/negative.r
+            expected_start_line: 2
+            expected_end_line: 2
+    - id: caphe.ruby.deserialization.yaml-load
+      message: YAML is loaded with a constructor that can create Ruby objects; review the data source.
+      severity: WARNING
+      languages: [ruby]
+      patterns:
+        - pattern: YAML.load($DATA)
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: YAML.load can instantiate arbitrary Ruby objects depending on the Psych version and options.
+        severity_rationale: Modern Psych defaults are safer; this rule is experimental pending broader calibration.
+        fixtures:
+            positive: tests/fixtures/rules/experimental/ruby-yaml-load/positive.rb
+            negative: tests/fixtures/rules/experimental/ruby-yaml-load/negative.rb
+            expected_start_line: 2
+            expected_end_line: 2
+    - id: caphe.solidity.arithmetic.unchecked-balance-decrement
+      message: A caller balance is decremented with overflow checks disabled.
+      severity: WARNING
+      languages: [solidity]
+      patterns:
+        - pattern: 'unchecked { balances[msg.sender] -= $AMOUNT; }'
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: An unchecked subtraction wraps if the requested amount exceeds the recorded balance.
+        severity_rationale: A guard outside the block may prove the subtraction safe; the rule only identifies the arithmetic context.
+        fixtures:
+            positive: tests/fixtures/rules/experimental/solidity-unchecked-balance-decrement/positive.sol
+            negative: tests/fixtures/rules/experimental/solidity-unchecked-balance-decrement/negative.sol
+            expected_start_line: 8
+            expected_end_line: 8
+    - id: caphe.vb.deserialization.binary-formatter
+      message: BinaryFormatter deserialization can execute attacker-selected object behavior.
+      severity: WARNING
+      languages: [vb]
+      patterns:
+        - pattern: (New BinaryFormatter()).Deserialize($STREAM)
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: BinaryFormatter can construct arbitrary types from a serialized stream and is considered insecure by Microsoft.
+        severity_rationale: This explicit construction pattern does not prove that the stream is untrusted or that the implementation is enabled.
+        fixtures:
+            positive: tests/fixtures/rules/experimental/vb-binary-formatter-deserialize/positive.vb
+            negative: tests/fixtures/rules/experimental/vb-binary-formatter-deserialize/negative.vb
+            expected_start_line: 3
+            expected_end_line: 3
+    - id: caphe.vb.injection.shell-call
+      message: A program is started from Visual Basic; review whether untrusted input can reach the command.
+      severity: WARNING
+      languages: [vb]
+      patterns:
+        - pattern: Shell($CMD)
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: Shell starts an external program from command text.
+        severity_rationale: The pattern does not establish attacker control.
+        fixtures:
+            positive: tests/fixtures/rules/experimental/vb-shell-call/positive.vb
+            negative: tests/fixtures/rules/experimental/vb-shell-call/negative.vb
+            expected_start_line: 3
+            expected_end_line: 3

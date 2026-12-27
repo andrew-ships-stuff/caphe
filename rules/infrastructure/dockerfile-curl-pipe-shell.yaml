@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: MIT
+rules:
+  - id: caphe.dockerfile.injection.curl-pipe-shell
+    message: A build step pipes downloaded content into a shell; review what is executed.
+    severity: WARNING
+    languages: [dockerfile]
+    patterns:
+      - pattern-either:
+          - pattern: RUN ... | sh
+          - pattern: RUN ... | bash
+    metadata:
+      owner: Caphe
+      supported_engine: "2.2.0"
+      provenance: Original Caphe rule
+      license: MIT
+      rationale: Piping remote content into a shell executes whatever the endpoint serves at build time.
+      severity_rationale: The source may be trusted and pinned; the pattern shows the execution shape.
+      fixtures:
+        positive: tests/fixtures/rules/infrastructure/dockerfile-curl-pipe-shell/positive.Dockerfile
+        negative: tests/fixtures/rules/infrastructure/dockerfile-curl-pipe-shell/negative.Dockerfile
+        expected_start_line: 2
+        expected_end_line: 2

@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: MIT
+rules:
+  - id: caphe.javascript.redirect.request-destination
+    message: An Express redirect uses a request field directly as its destination; validate allowed destinations.
+    severity: WARNING
+    languages: [javascript]
+    patterns:
+      - pattern-either:
+          - pattern: $RES.redirect($REQ.query.$KEY)
+          - pattern: $RES.redirect($REQ.body.$KEY)
+    metadata:
+      owner: Caphe
+      supported_engine: "2.2.0"
+      provenance: Original Caphe rule
+      license: MIT
+      rationale: Express places the supplied redirect target in the Location header without checking its destination.
+      severity_rationale: A separate validation or redirect allowlist may constrain the request field before this call.
+      fixtures:
+        positive: tests/fixtures/rules/core/javascript-express-request-redirect/positive.js
+        negative: tests/fixtures/rules/core/javascript-express-request-redirect/negative.js
+        expected_start_line: 2
+        expected_end_line: 2
