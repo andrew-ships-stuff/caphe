@@ -170,6 +170,7 @@ jobs:
     if: ${{ startsWith(github.ref, 'refs/tags/v') }}
     needs: release
     permissions:
+      actions: read
       contents: write
       attestations: write
       id-token: write
