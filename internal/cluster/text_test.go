@@ -148,6 +148,29 @@ func TestTextJobRejectsUnknownFieldsAndNonTextWorkflow(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	optional, err := workflow.Parse([]byte(`apiVersion: caphe.dev/v1alpha1
+kind: SecurityWorkflow
+metadata: {name: optional-text, version: "1"}
+spec: {target: {type: repository}, tasks: [{id: text, uses: scanner.text, optional: true}]}
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	plan, err := compiler.New(adapters.DefaultRegistry()).Compile(optional)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.RegisterWorkflow(plan); err != nil {
+		t.Fatal(err)
+	}
+	optionalBody, _ := json.Marshal(map[string]string{"workflowDigest": plan.Digest, "text": "test"})
+	optionalRequest := httptest.NewRequest(http.MethodPost, "/v1/text-jobs", bytes.NewReader(optionalBody))
+	optionalRequest.Header.Set("Authorization", "Bearer "+strings.Repeat("a", 32))
+	optionalResponse := httptest.NewRecorder()
+	server.http.Handler.ServeHTTP(optionalResponse, optionalRequest)
+	if optionalResponse.Code != http.StatusBadRequest {
+		t.Fatalf("optional text scanner accepted: %d", optionalResponse.Code)
+	}
 	for _, body := range []string{`{"workflowDigest":"x","text":"a","command":"sh"}`, `{"workflowDigest":"x","text":"a"} {}`} {
 		req := httptest.NewRequest(http.MethodPost, "/v1/text-jobs", strings.NewReader(body))
 		req.Header.Set("Authorization", "Bearer "+strings.Repeat("a", 32))

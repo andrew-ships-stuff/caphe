@@ -48,13 +48,13 @@ func (a *app) textCmd() *cobra.Command {
 			}
 			found := false
 			for _, task := range plan.Tasks {
-				if task.Uses == "scanner.text" {
+				if task.Uses == "scanner.text" && !task.Optional {
 					found = true
 					break
 				}
 			}
 			if !found {
-				return fmt.Errorf("text workflow must include scanner.text")
+				return fmt.Errorf("text workflow must include required scanner.text")
 			}
 		}
 		if deliveryTimeout <= 0 || deliveryTimeout > 30*time.Second {

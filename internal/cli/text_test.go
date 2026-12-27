@@ -8,6 +8,8 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -75,6 +77,13 @@ func TestTextCLIWorkflowUsesCompiledScanner(t *testing.T) {
 	}
 	if _, err := runTextCLI(t, []byte("test"), "--workflow", "caphe:text-fast", "--checks", "pii"); err == nil {
 		t.Fatal("conflicting check selection accepted")
+	}
+	path := filepath.Join(t.TempDir(), "optional.yaml")
+	if err := os.WriteFile(path, []byte("apiVersion: caphe.dev/v1alpha1\nkind: SecurityWorkflow\nmetadata: {name: optional-text, version: '1'}\nspec: {target: {type: repository}, tasks: [{id: text, uses: scanner.text, optional: true}]}\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := runTextCLI(t, []byte("test"), "--workflow", path); err == nil {
+		t.Fatal("optional text scanner accepted")
 	}
 }
 

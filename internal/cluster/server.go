@@ -318,13 +318,13 @@ func (s *Server) submitText(w http.ResponseWriter, r *http.Request, tenant strin
 	}
 	textTask := false
 	for _, task := range plan.Tasks {
-		if task.Uses == "scanner.text" {
+		if task.Uses == "scanner.text" && !task.Optional {
 			textTask = true
 			break
 		}
 	}
 	if !textTask {
-		writeError(w, http.StatusBadRequest, "workflow must include scanner.text")
+		writeError(w, http.StatusBadRequest, "workflow must include required scanner.text")
 		return
 	}
 	temp, err := os.CreateTemp("", "caphe-text-*.zip")
