@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: MIT
+rules:
+  - id: caphe.terraform.storage.unencrypted-ebs
+    message: An EBS volume is declared without encryption.
+    severity: WARNING
+    languages: [terraform]
+    patterns:
+      - pattern: |
+          resource "aws_ebs_volume" $NAME {
+            ...
+          }
+      - pattern-not: |
+          resource "aws_ebs_volume" $NAME {
+            ...
+            encrypted = true
+            ...
+          }
+    metadata:
+      owner: Caphe
+      supported_engine: "2.2.0"
+      provenance: Original Caphe rule
+      license: MIT
+      rationale: Unencrypted EBS volumes expose data at rest to snapshot and volume access.
+      severity_rationale: Encryption may be enforced by account-level policies not visible here.
+      fixtures:
+        positive: tests/fixtures/rules/infrastructure/terraform-unencrypted-ebs/positive.tf
+        negative: tests/fixtures/rules/infrastructure/terraform-unencrypted-ebs/negative.tf
+        expected_start_line: 1
+        expected_end_line: 3

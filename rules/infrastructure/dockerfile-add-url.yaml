@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: MIT
+rules:
+  - id: caphe.dockerfile.injection.add-url
+    message: ADD fetches a remote URL into the image; review the source and prefer pinned COPY or verified downloads.
+    severity: WARNING
+    languages: [dockerfile]
+    patterns:
+      - pattern: ADD $URL $DEST
+      - metavariable-regex:
+          metavariable: $URL
+          regex: ^https?://
+    metadata:
+      owner: Caphe
+      supported_engine: "2.2.0"
+      provenance: Original Caphe rule
+      license: MIT
+      rationale: Remote ADD content is fetched at build time without checksum verification.
+      severity_rationale: The URL may be trusted; the pattern shows the fetch shape.
+      fixtures:
+        positive: tests/fixtures/rules/infrastructure/dockerfile-add-url/positive.Dockerfile
+        negative: tests/fixtures/rules/infrastructure/dockerfile-add-url/negative.Dockerfile
+        expected_start_line: 2
+        expected_end_line: 2

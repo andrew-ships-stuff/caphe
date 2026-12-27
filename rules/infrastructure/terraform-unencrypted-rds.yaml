@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: MIT
+rules:
+  - id: caphe.terraform.database.unencrypted-rds
+    message: An RDS instance is declared without storage encryption.
+    severity: WARNING
+    languages: [terraform]
+    patterns:
+      - pattern: |
+          resource "aws_db_instance" $NAME {
+            ...
+          }
+      - pattern-not: |
+          resource "aws_db_instance" $NAME {
+            ...
+            storage_encrypted = true
+            ...
+          }
+    metadata:
+      owner: Caphe
+      supported_engine: "2.2.0"
+      provenance: Original Caphe rule
+      license: MIT
+      rationale: Unencrypted RDS storage exposes data at rest to snapshot and volume access.
+      severity_rationale: Encryption may be enforced by account-level policies not visible here.
+      fixtures:
+        positive: tests/fixtures/rules/infrastructure/terraform-unencrypted-rds/positive.tf
+        negative: tests/fixtures/rules/infrastructure/terraform-unencrypted-rds/negative.tf
+        expected_start_line: 1
+        expected_end_line: 4

@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: MIT
+rules:
+  - id: caphe.terraform.network.public-rdp
+    message: RDP is permitted from every IPv4 address in this ingress rule.
+    severity: WARNING
+    languages: [terraform]
+    patterns:
+      - pattern: |
+          resource "aws_security_group_rule" $NAME {
+            ...
+            type = "ingress"
+            from_port = 3389
+            to_port = 3389
+            cidr_blocks = ["0.0.0.0/0"]
+            ...
+          }
+    metadata:
+      owner: Caphe
+      supported_engine: "2.2.0"
+      provenance: Original Caphe rule
+      license: MIT
+      rationale: This ingress rule exposes RDP to any IPv4 source, a common brute-force target.
+      severity_rationale: Exposure is concrete, while exploitability depends on host access controls.
+      fixtures:
+        positive: tests/fixtures/rules/infrastructure/terraform-public-rdp/positive.tf
+        negative: tests/fixtures/rules/infrastructure/terraform-public-rdp/negative.tf
+        expected_start_line: 1
+        expected_end_line: 8

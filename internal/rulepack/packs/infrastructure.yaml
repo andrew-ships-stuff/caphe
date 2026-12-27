@@ -1,4 +1,45 @@
 rules:
+    - id: caphe.dockerfile.injection.add-url
+      message: ADD fetches a remote URL into the image; review the source and prefer pinned COPY or verified downloads.
+      severity: WARNING
+      languages: [dockerfile]
+      patterns:
+        - pattern: ADD $URL $DEST
+        - metavariable-regex:
+            metavariable: $URL
+            regex: ^https?://
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: Remote ADD content is fetched at build time without checksum verification.
+        severity_rationale: The URL may be trusted; the pattern shows the fetch shape.
+        fixtures:
+            positive: tests/fixtures/rules/infrastructure/dockerfile-add-url/positive.Dockerfile
+            negative: tests/fixtures/rules/infrastructure/dockerfile-add-url/negative.Dockerfile
+            expected_start_line: 2
+            expected_end_line: 2
+    - id: caphe.dockerfile.injection.curl-pipe-shell
+      message: A build step pipes downloaded content into a shell; review what is executed.
+      severity: WARNING
+      languages: [dockerfile]
+      patterns:
+        - pattern-either:
+            - pattern: RUN ... | sh
+            - pattern: RUN ... | bash
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: Piping remote content into a shell executes whatever the endpoint serves at build time.
+        severity_rationale: The source may be trusted and pinned; the pattern shows the execution shape.
+        fixtures:
+            positive: tests/fixtures/rules/infrastructure/dockerfile-curl-pipe-shell/positive.Dockerfile
+            negative: tests/fixtures/rules/infrastructure/dockerfile-curl-pipe-shell/negative.Dockerfile
+            expected_start_line: 2
+            expected_end_line: 2
     - id: caphe.dockerfile.privilege.root-user
       message: This image explicitly runs as root; review whether it needs that privilege.
       severity: WARNING
@@ -17,6 +58,61 @@ rules:
             negative: tests/fixtures/rules/infrastructure/dockerfile-root-user/negative.Dockerfile
             expected_start_line: 2
             expected_end_line: 2
+    - id: caphe.terraform.network.public-datastore-ingress
+      message: A database or cache port is permitted from every IPv4 address in this ingress rule.
+      severity: WARNING
+      languages: [terraform]
+      patterns:
+        - pattern: |
+            resource "aws_security_group_rule" $NAME {
+              ...
+              type = "ingress"
+              from_port = $PORT
+              to_port = $PORT
+              cidr_blocks = ["0.0.0.0/0"]
+              ...
+            }
+        - metavariable-regex:
+            metavariable: $PORT
+            regex: ^(3306|5432|6379|27017|9200|1433|11211)$
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: Exposing MySQL, PostgreSQL, Redis, MongoDB, Elasticsearch, MSSQL, or Memcached to the internet invites direct attacks.
+        severity_rationale: Exposure is concrete, while exploitability depends on host authentication and network controls.
+        fixtures:
+            positive: tests/fixtures/rules/infrastructure/terraform-public-datastore-ingress/positive.tf
+            negative: tests/fixtures/rules/infrastructure/terraform-public-datastore-ingress/negative.tf
+            expected_start_line: 1
+            expected_end_line: 7
+    - id: caphe.terraform.network.public-rdp
+      message: RDP is permitted from every IPv4 address in this ingress rule.
+      severity: WARNING
+      languages: [terraform]
+      patterns:
+        - pattern: |
+            resource "aws_security_group_rule" $NAME {
+              ...
+              type = "ingress"
+              from_port = 3389
+              to_port = 3389
+              cidr_blocks = ["0.0.0.0/0"]
+              ...
+            }
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: This ingress rule exposes RDP to any IPv4 source, a common brute-force target.
+        severity_rationale: Exposure is concrete, while exploitability depends on host access controls.
+        fixtures:
+            positive: tests/fixtures/rules/infrastructure/terraform-public-rdp/positive.tf
+            negative: tests/fixtures/rules/infrastructure/terraform-public-rdp/negative.tf
+            expected_start_line: 1
+            expected_end_line: 8
     - id: caphe.terraform.network.public-ssh
       message: SSH is permitted from every IPv4 address in this ingress rule.
       severity: WARNING
@@ -43,3 +139,137 @@ rules:
             negative: tests/fixtures/rules/infrastructure/terraform-public-ssh/negative.tf
             expected_start_line: 1
             expected_end_line: 8
+    - id: caphe.terraform.storage.s3-public-acl
+      message: An S3 bucket or bucket ACL is set to a public canned ACL.
+      severity: WARNING
+      languages: [terraform]
+      patterns:
+        - pattern-either:
+            - pattern: |
+                resource "aws_s3_bucket" $NAME {
+                  ...
+                  acl = "public-read"
+                  ...
+                }
+            - pattern: |
+                resource "aws_s3_bucket" $NAME {
+                  ...
+                  acl = "public-read-write"
+                  ...
+                }
+            - pattern: |
+                resource "aws_s3_bucket_acl" $NAME {
+                  ...
+                  acl = "public-read"
+                  ...
+                }
+            - pattern: |
+                resource "aws_s3_bucket_acl" $NAME {
+                  ...
+                  acl = "public-read-write"
+                  ...
+                }
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: Public canned ACLs make bucket objects readable or writable by anyone on the internet.
+        severity_rationale: The ACL may be intentional for public assets; object-level policy and block settings are not shown.
+        fixtures:
+            positive: tests/fixtures/rules/infrastructure/terraform-s3-public-acl/positive.tf
+            negative: tests/fixtures/rules/infrastructure/terraform-s3-public-acl/negative.tf
+            expected_start_line: 1
+            expected_end_line: 4
+    - id: caphe.terraform.storage.unencrypted-ebs
+      message: An EBS volume is declared without encryption.
+      severity: WARNING
+      languages: [terraform]
+      patterns:
+        - pattern: |
+            resource "aws_ebs_volume" $NAME {
+              ...
+            }
+        - pattern-not: |
+            resource "aws_ebs_volume" $NAME {
+              ...
+              encrypted = true
+              ...
+            }
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: Unencrypted EBS volumes expose data at rest to snapshot and volume access.
+        severity_rationale: Encryption may be enforced by account-level policies not visible here.
+        fixtures:
+            positive: tests/fixtures/rules/infrastructure/terraform-unencrypted-ebs/positive.tf
+            negative: tests/fixtures/rules/infrastructure/terraform-unencrypted-ebs/negative.tf
+            expected_start_line: 1
+            expected_end_line: 3
+    - id: caphe.terraform.database.unencrypted-rds
+      message: An RDS instance is declared without storage encryption.
+      severity: WARNING
+      languages: [terraform]
+      patterns:
+        - pattern: |
+            resource "aws_db_instance" $NAME {
+              ...
+            }
+        - pattern-not: |
+            resource "aws_db_instance" $NAME {
+              ...
+              storage_encrypted = true
+              ...
+            }
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: Unencrypted RDS storage exposes data at rest to snapshot and volume access.
+        severity_rationale: Encryption may be enforced by account-level policies not visible here.
+        fixtures:
+            positive: tests/fixtures/rules/infrastructure/terraform-unencrypted-rds/positive.tf
+            negative: tests/fixtures/rules/infrastructure/terraform-unencrypted-rds/negative.tf
+            expected_start_line: 1
+            expected_end_line: 4
+    - id: caphe.yaml.containers.host-namespaces
+      message: A pod shares a host namespace; review whether it needs host PID or network visibility.
+      severity: WARNING
+      languages: [yaml]
+      patterns:
+        - pattern-either:
+            - pattern: 'hostPID: true'
+            - pattern: 'hostNetwork: true'
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: Host PID or network namespaces remove process and network isolation between pods and the host.
+        severity_rationale: Some agents legitimately need host visibility; the pattern shows the setting.
+        fixtures:
+            positive: tests/fixtures/rules/infrastructure/yaml-host-namespaces/positive.yaml
+            negative: tests/fixtures/rules/infrastructure/yaml-host-namespaces/negative.yaml
+            expected_start_line: 4
+            expected_end_line: 4
+    - id: caphe.yaml.containers.privileged
+      message: A container is declared privileged; review whether it needs full host device access.
+      severity: WARNING
+      languages: [yaml]
+      patterns:
+        - pattern: 'privileged: true'
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: Privileged containers gain broad host device and kernel access, weakening isolation.
+        severity_rationale: Some workloads legitimately require privileged mode; the pattern shows the setting.
+        fixtures:
+            positive: tests/fixtures/rules/infrastructure/yaml-privileged-container/positive.yaml
+            negative: tests/fixtures/rules/infrastructure/yaml-privileged-container/negative.yaml
+            expected_start_line: 7
+            expected_end_line: 7

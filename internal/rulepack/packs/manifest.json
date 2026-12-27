@@ -25,8 +25,8 @@
     {
       "name": "infrastructure",
       "version": "1.1.0",
-      "digest": "sha256:2aa009c1f8062ce8305be2c4941e43caecf0cdc663eea3034c36d55ce090209c",
-      "ruleCount": 2,
+      "digest": "sha256:d4a255e8be76edc3872c72791742cab457caec2e1bc551c2c6276c4152990c03",
+      "ruleCount": 11,
       "engineVersion": "2.2.0"
     },
     {

@@ -1,0 +1,31 @@
+# SPDX-License-Identifier: MIT
+rules:
+  - id: caphe.terraform.network.public-datastore-ingress
+    message: A database or cache port is permitted from every IPv4 address in this ingress rule.
+    severity: WARNING
+    languages: [terraform]
+    patterns:
+      - pattern: |
+          resource "aws_security_group_rule" $NAME {
+            ...
+            type = "ingress"
+            from_port = $PORT
+            to_port = $PORT
+            cidr_blocks = ["0.0.0.0/0"]
+            ...
+          }
+      - metavariable-regex:
+          metavariable: $PORT
+          regex: ^(3306|5432|6379|27017|9200|1433|11211)$
+    metadata:
+      owner: Caphe
+      supported_engine: "2.2.0"
+      provenance: Original Caphe rule
+      license: MIT
+      rationale: Exposing MySQL, PostgreSQL, Redis, MongoDB, Elasticsearch, MSSQL, or Memcached to the internet invites direct attacks.
+      severity_rationale: Exposure is concrete, while exploitability depends on host authentication and network controls.
+      fixtures:
+        positive: tests/fixtures/rules/infrastructure/terraform-public-datastore-ingress/positive.tf
+        negative: tests/fixtures/rules/infrastructure/terraform-public-datastore-ingress/negative.tf
+        expected_start_line: 1
+        expected_end_line: 7

@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: MIT
+rules:
+  - id: caphe.yaml.containers.host-namespaces
+    message: A pod shares a host namespace; review whether it needs host PID or network visibility.
+    severity: WARNING
+    languages: [yaml]
+    patterns:
+      - pattern-either:
+          - pattern: 'hostPID: true'
+          - pattern: 'hostNetwork: true'
+    metadata:
+      owner: Caphe
+      supported_engine: "2.2.0"
+      provenance: Original Caphe rule
+      license: MIT
+      rationale: Host PID or network namespaces remove process and network isolation between pods and the host.
+      severity_rationale: Some agents legitimately need host visibility; the pattern shows the setting.
+      fixtures:
+        positive: tests/fixtures/rules/infrastructure/yaml-host-namespaces/positive.yaml
+        negative: tests/fixtures/rules/infrastructure/yaml-host-namespaces/negative.yaml
+        expected_start_line: 4
+        expected_end_line: 4

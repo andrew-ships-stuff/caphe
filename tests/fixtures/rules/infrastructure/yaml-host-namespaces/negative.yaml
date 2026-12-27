@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: Pod
+spec:
+  hostPID: false
+  hostNetwork: false
+  containers:
+    - name: app

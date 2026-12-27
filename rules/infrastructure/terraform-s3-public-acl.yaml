@@ -1,0 +1,44 @@
+# SPDX-License-Identifier: MIT
+rules:
+  - id: caphe.terraform.storage.s3-public-acl
+    message: An S3 bucket or bucket ACL is set to a public canned ACL.
+    severity: WARNING
+    languages: [terraform]
+    patterns:
+      - pattern-either:
+          - pattern: |
+              resource "aws_s3_bucket" $NAME {
+                ...
+                acl = "public-read"
+                ...
+              }
+          - pattern: |
+              resource "aws_s3_bucket" $NAME {
+                ...
+                acl = "public-read-write"
+                ...
+              }
+          - pattern: |
+              resource "aws_s3_bucket_acl" $NAME {
+                ...
+                acl = "public-read"
+                ...
+              }
+          - pattern: |
+              resource "aws_s3_bucket_acl" $NAME {
+                ...
+                acl = "public-read-write"
+                ...
+              }
+    metadata:
+      owner: Caphe
+      supported_engine: "2.2.0"
+      provenance: Original Caphe rule
+      license: MIT
+      rationale: Public canned ACLs make bucket objects readable or writable by anyone on the internet.
+      severity_rationale: The ACL may be intentional for public assets; object-level policy and block settings are not shown.
+      fixtures:
+        positive: tests/fixtures/rules/infrastructure/terraform-s3-public-acl/positive.tf
+        negative: tests/fixtures/rules/infrastructure/terraform-s3-public-acl/negative.tf
+        expected_start_line: 1
+        expected_end_line: 4
