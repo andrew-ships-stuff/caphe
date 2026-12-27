@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: MIT
+rules:
+  - id: caphe.ruby.injection.eval
+    message: Eval executes a Ruby expression; review the data source.
+    severity: WARNING
+    languages: [ruby]
+    patterns:
+      - pattern: eval($CODE)
+    metadata:
+      owner: Caphe
+      supported_engine: "2.2.0"
+      provenance: Original Caphe rule
+      license: MIT
+      rationale: Eval interprets input as Ruby code.
+      severity_rationale: The expression may be a fixed trusted constant.
+      fixtures:
+        positive: tests/fixtures/rules/core/ruby-eval/positive.rb
+        negative: tests/fixtures/rules/core/ruby-eval/negative.rb
+        expected_start_line: 2
+        expected_end_line: 2

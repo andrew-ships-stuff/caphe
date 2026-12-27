@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: MIT
+rules:
+  - id: caphe.csharp.deserialization.binary-formatter
+    message: BinaryFormatter is used for deserialization; review the origin of these bytes.
+    severity: WARNING
+    languages: [csharp]
+    patterns:
+      - pattern: new BinaryFormatter()
+    metadata:
+      owner: Caphe
+      supported_engine: "2.2.0"
+      provenance: Original Caphe rule
+      license: MIT
+      rationale: BinaryFormatter can instantiate arbitrary types during deserialization and is obsolete for untrusted data.
+      severity_rationale: The stream may come from a trusted source.
+      fixtures:
+        positive: tests/fixtures/rules/core/csharp-binary-formatter/positive.cs
+        negative: tests/fixtures/rules/core/csharp-binary-formatter/negative.cs
+        expected_start_line: 5
+        expected_end_line: 5

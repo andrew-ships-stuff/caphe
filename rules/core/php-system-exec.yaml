@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: MIT
+rules:
+  - id: caphe.php.injection.system-exec
+    message: A shell or process execution function is called; review whether untrusted input can reach the command.
+    severity: WARNING
+    languages: [php]
+    patterns:
+      - pattern-either:
+          - pattern: system($CMD, ...)
+          - pattern: exec($CMD, ...)
+          - pattern: shell_exec($CMD, ...)
+          - pattern: passthru($CMD, ...)
+          - pattern: popen($CMD, $MODE)
+          - pattern: proc_open($CMD, ...)
+    metadata:
+      owner: Caphe
+      supported_engine: "2.2.0"
+      provenance: Original Caphe rule
+      license: MIT
+      rationale: These functions pass command text to a shell, which interprets metacharacters.
+      severity_rationale: The pattern does not establish attacker control.
+      fixtures:
+        positive: tests/fixtures/rules/core/php-system-exec/positive.php
+        negative: tests/fixtures/rules/core/php-system-exec/negative.php
+        expected_start_line: 3
+        expected_end_line: 3

@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: MIT
+rules:
+  - id: caphe.solidity.auth.tx-origin
+    message: Authorization is based on tx.origin, which is the external account rather than the immediate caller.
+    severity: WARNING
+    languages: [solidity]
+    patterns:
+      - pattern-either:
+          - pattern: require(tx.origin == $OWNER, ...)
+          - pattern: require(tx.origin == $OWNER)
+    metadata:
+      owner: Caphe
+      supported_engine: "2.2.0"
+      provenance: Original Caphe rule
+      license: MIT
+      rationale: A contract or intermediary in the call chain makes tx.origin checks bypassable.
+      severity_rationale: The pattern shows the check shape, not a reachable exploit path.
+      fixtures:
+        positive: tests/fixtures/rules/core/solidity-tx-origin/positive.sol
+        negative: tests/fixtures/rules/core/solidity-tx-origin/negative.sol
+        expected_start_line: 8
+        expected_end_line: 8

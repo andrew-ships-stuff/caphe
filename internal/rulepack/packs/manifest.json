@@ -4,8 +4,8 @@
     {
       "name": "core",
       "version": "1.1.0",
-      "digest": "sha256:64d6d6385e698d81b0ba83bc0adc550a974d6f026b1bc8772c1177d8104c6b41",
-      "ruleCount": 36,
+      "digest": "sha256:e7c788fcc7e7b3d1b2dbc7a4cae0228249799d07aad2741e176a55e6ddaad5ee",
+      "ruleCount": 48,
       "engineVersion": "2.2.0"
     },
     {

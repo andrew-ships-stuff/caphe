@@ -93,6 +93,84 @@ rules:
             negative: tests/fixtures/rules/core/cpp-system-call/negative.cpp
             expected_start_line: 4
             expected_end_line: 4
+    - id: caphe.csharp.deserialization.binary-formatter
+      message: BinaryFormatter is used for deserialization; review the origin of these bytes.
+      severity: WARNING
+      languages: [csharp]
+      patterns:
+        - pattern: new BinaryFormatter()
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: BinaryFormatter can instantiate arbitrary types during deserialization and is obsolete for untrusted data.
+        severity_rationale: The stream may come from a trusted source.
+        fixtures:
+            positive: tests/fixtures/rules/core/csharp-binary-formatter/positive.cs
+            negative: tests/fixtures/rules/core/csharp-binary-formatter/negative.cs
+            expected_start_line: 5
+            expected_end_line: 5
+    - id: caphe.csharp.sql.command-text-concat
+      message: Command text is assembled by concatenation; review input and use parameters.
+      severity: WARNING
+      languages: [csharp]
+      patterns:
+        - pattern: $CMD.CommandText = $Q + $X
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: Concatenation into command text bypasses parameter binding.
+        severity_rationale: The pattern does not prove either operand is untrusted.
+        fixtures:
+            positive: tests/fixtures/rules/core/csharp-sql-command-text-concat/positive.cs
+            negative: tests/fixtures/rules/core/csharp-sql-command-text-concat/negative.cs
+            expected_start_line: 5
+            expected_end_line: 5
+    - id: caphe.csharp.crypto.weak-algorithm
+      message: A broken or weakly configured cryptographic algorithm or mode is used.
+      severity: WARNING
+      languages: [csharp]
+      patterns:
+        - pattern-either:
+            - pattern: DES.Create()
+            - pattern: RC2.Create()
+            - patterns:
+                - pattern: $AES.Mode = CipherMode.ECB
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: DES and RC2 are broken, and ECB mode leaks patterns in the plaintext.
+        severity_rationale: A weak algorithm may still be used for a non-security purpose.
+        fixtures:
+            positive: tests/fixtures/rules/core/csharp-weak-algorithm/positive.cs
+            negative: tests/fixtures/rules/core/csharp-weak-algorithm/negative.cs
+            expected_start_line: 6
+            expected_end_line: 6
+    - id: caphe.csharp.xml.xxe-dtd
+      message: An XML reader is configured to process DTDs; review whether untrusted XML is parsed.
+      severity: WARNING
+      languages: [csharp]
+      patterns:
+        - pattern-either:
+            - pattern: $S.DtdProcessing = DtdProcessing.Parse
+            - pattern: $R.ProhibitDtd = false
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: Parsing DTDs enables XML external entity attacks in .NET XML readers.
+        severity_rationale: The configuration is risky only when untrusted XML reaches the reader.
+        fixtures:
+            positive: tests/fixtures/rules/core/csharp-xxe-dtd/positive.cs
+            negative: tests/fixtures/rules/core/csharp-xxe-dtd/negative.cs
+            expected_start_line: 6
+            expected_end_line: 6
     - id: caphe.go.shell-command
       message: A shell runs a command string; review whether untrusted input can reach it.
       severity: WARNING
@@ -489,6 +567,114 @@ rules:
             negative: tests/fixtures/rules/core/kotlin-weak-algorithm/negative.kt
             expected_start_line: 5
             expected_end_line: 5
+    - id: caphe.php.injection.eval
+      message: Eval executes a PHP expression; review the data source.
+      severity: WARNING
+      languages: [php]
+      patterns:
+        - pattern: eval($CODE)
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: Eval interprets input as PHP code.
+        severity_rationale: The expression may be a fixed trusted constant.
+        fixtures:
+            positive: tests/fixtures/rules/core/php-eval/positive.php
+            negative: tests/fixtures/rules/core/php-eval/negative.php
+            expected_start_line: 3
+            expected_end_line: 3
+    - id: caphe.php.injection.include-superglobal
+      message: A request superglobal is included as a file path; validate or reject the value.
+      severity: WARNING
+      languages: [php]
+      patterns:
+        - pattern-either:
+            - pattern: include($_GET[$K])
+            - pattern: include($_POST[$K])
+            - pattern: include($_REQUEST[$K])
+            - pattern: include($_COOKIE[$K])
+            - pattern: require($_GET[$K])
+            - pattern: require($_POST[$K])
+            - pattern: require($_REQUEST[$K])
+            - pattern: require($_COOKIE[$K])
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: Including a request-controlled path can pull in attacker-chosen code or files.
+        severity_rationale: The pattern does not establish that the superglobal value is unvalidated.
+        fixtures:
+            positive: tests/fixtures/rules/core/php-include-superglobal/positive.php
+            negative: tests/fixtures/rules/core/php-include-superglobal/negative.php
+            expected_start_line: 3
+            expected_end_line: 3
+    - id: caphe.php.sql.query-concat
+      message: SQL query text is assembled by concatenation; review input and use parameters.
+      severity: WARNING
+      languages: [php]
+      patterns:
+        - pattern-either:
+            - pattern: mysqli_query($L, $Q . $X)
+            - pattern: $DBH->query($Q . $X)
+            - pattern: $DBH->exec($Q . $X)
+            - pattern: $DBH->prepare($Q . $X)
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: Concatenation into query text bypasses parameter binding.
+        severity_rationale: The pattern does not prove either operand is untrusted.
+        fixtures:
+            positive: tests/fixtures/rules/core/php-sql-query-concat/positive.php
+            negative: tests/fixtures/rules/core/php-sql-query-concat/negative.php
+            expected_start_line: 3
+            expected_end_line: 3
+    - id: caphe.php.injection.system-exec
+      message: A shell or process execution function is called; review whether untrusted input can reach the command.
+      severity: WARNING
+      languages: [php]
+      patterns:
+        - pattern-either:
+            - pattern: system($CMD, ...)
+            - pattern: exec($CMD, ...)
+            - pattern: shell_exec($CMD, ...)
+            - pattern: passthru($CMD, ...)
+            - pattern: popen($CMD, $MODE)
+            - pattern: proc_open($CMD, ...)
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: These functions pass command text to a shell, which interprets metacharacters.
+        severity_rationale: The pattern does not establish attacker control.
+        fixtures:
+            positive: tests/fixtures/rules/core/php-system-exec/positive.php
+            negative: tests/fixtures/rules/core/php-system-exec/negative.php
+            expected_start_line: 3
+            expected_end_line: 3
+    - id: caphe.php.deserialization.unserialize
+      message: Unserialize reconstructs objects from a payload; review the origin of these bytes.
+      severity: WARNING
+      languages: [php]
+      patterns:
+        - pattern: unserialize($DATA)
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: Unserialize payloads can trigger magic methods during object reconstruction.
+        severity_rationale: The pattern does not prove that untrusted bytes are used.
+        fixtures:
+            positive: tests/fixtures/rules/core/php-unserialize/positive.php
+            negative: tests/fixtures/rules/core/php-unserialize/negative.php
+            expected_start_line: 3
+            expected_end_line: 3
     - id: caphe.python.injection.eval
       message: Eval executes a Python expression; review the data source.
       severity: WARNING
@@ -636,6 +822,44 @@ rules:
             negative: tests/fixtures/rules/core/python-unverified-ssl-context/negative.py
             expected_start_line: 6
             expected_end_line: 6
+    - id: caphe.ruby.injection.eval
+      message: Eval executes a Ruby expression; review the data source.
+      severity: WARNING
+      languages: [ruby]
+      patterns:
+        - pattern: eval($CODE)
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: Eval interprets input as Ruby code.
+        severity_rationale: The expression may be a fixed trusted constant.
+        fixtures:
+            positive: tests/fixtures/rules/core/ruby-eval/positive.rb
+            negative: tests/fixtures/rules/core/ruby-eval/negative.rb
+            expected_start_line: 2
+            expected_end_line: 2
+    - id: caphe.ruby.injection.system-call
+      message: A subprocess is started; review whether untrusted input can reach the command.
+      severity: WARNING
+      languages: [ruby]
+      patterns:
+        - pattern-either:
+            - pattern: system($CMD, ...)
+            - pattern: spawn($CMD, ...)
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: system and spawn pass command text to the operating system or a shell.
+        severity_rationale: The pattern does not establish attacker control.
+        fixtures:
+            positive: tests/fixtures/rules/core/ruby-system-call/positive.rb
+            negative: tests/fixtures/rules/core/ruby-system-call/negative.rb
+            expected_start_line: 2
+            expected_end_line: 2
     - id: caphe.rust.tls.cert-verification-disabled
       message: TLS certificate or hostname verification is disabled for this client.
       severity: ERROR
@@ -730,6 +954,26 @@ rules:
             negative: tests/fixtures/rules/core/scala-weak-algorithm/negative.scala
             expected_start_line: 5
             expected_end_line: 5
+    - id: caphe.solidity.auth.tx-origin
+      message: Authorization is based on tx.origin, which is the external account rather than the immediate caller.
+      severity: WARNING
+      languages: [solidity]
+      patterns:
+        - pattern-either:
+            - pattern: require(tx.origin == $OWNER, ...)
+            - pattern: require(tx.origin == $OWNER)
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: A contract or intermediary in the call chain makes tx.origin checks bypassable.
+        severity_rationale: The pattern shows the check shape, not a reachable exploit path.
+        fixtures:
+            positive: tests/fixtures/rules/core/solidity-tx-origin/positive.sol
+            negative: tests/fixtures/rules/core/solidity-tx-origin/negative.sol
+            expected_start_line: 8
+            expected_end_line: 8
     - id: caphe.typescript.tls-verification-disabled
       message: TLS certificate verification is disabled in these options.
       severity: WARNING
