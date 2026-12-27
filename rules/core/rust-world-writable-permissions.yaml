@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: MIT
+rules:
+  - id: caphe.rust.permissions.world-writable
+    message: A file or directory is assigned world-writable Unix permissions.
+    severity: WARNING
+    languages: [rust]
+    patterns:
+      - pattern: 'fs::set_permissions($PATH, fs::Permissions::from_mode(0o777))'
+    metadata:
+      owner: Caphe
+      supported_engine: "2.2.0"
+      provenance: Original Caphe rule
+      license: MIT
+      rationale: Mode 0o777 grants write access to every Unix user when applied as file permissions.
+      severity_rationale: The impact depends on the path, filesystem controls, and whether the call succeeds.
+      fixtures:
+        positive: tests/fixtures/rules/core/rust-world-writable-permissions/positive.rs
+        negative: tests/fixtures/rules/core/rust-world-writable-permissions/negative.rs
+        expected_start_line: 5
+        expected_end_line: 5

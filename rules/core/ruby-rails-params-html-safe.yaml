@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: MIT
+rules:
+  - id: caphe.ruby.rails.xss.params-html-safe
+    message: A request parameter is marked safe for HTML output without escaping.
+    severity: WARNING
+    languages: [ruby]
+    patterns:
+      - pattern: params[$KEY].html_safe
+    metadata:
+      owner: Caphe
+      supported_engine: "2.2.0"
+      provenance: Original Caphe rule
+      license: MIT
+      rationale: Rails html_safe marks a string as trusted HTML, so direct request text can bypass output escaping.
+      severity_rationale: The pattern proves direct marking of a request parameter but not that a view renders the value.
+      fixtures:
+        positive: tests/fixtures/rules/core/ruby-rails-params-html-safe/positive.rb
+        negative: tests/fixtures/rules/core/ruby-rails-params-html-safe/negative.rb
+        expected_start_line: 2
+        expected_end_line: 2

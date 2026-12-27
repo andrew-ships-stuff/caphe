@@ -1,4 +1,22 @@
 rules:
+    - id: caphe.go.redirect.request-query
+      message: A request query value is used directly as an HTTP redirect destination.
+      severity: WARNING
+      languages: [go]
+      patterns:
+        - pattern: 'http.Redirect($W, $R, $R.URL.Query().Get($KEY), $CODE)'
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: Redirect accepts absolute destinations, so a query value can send the browser to an outside origin.
+        severity_rationale: A surrounding validation or allowlist may constrain the value; the matched call alone does not prove an open redirect.
+        fixtures:
+            positive: tests/fixtures/rules/core/go-request-query-redirect/positive.go
+            negative: tests/fixtures/rules/core/go-request-query-redirect/negative.go
+            expected_start_line: 6
+            expected_end_line: 6
     - id: caphe.go.shell-command
       message: A shell runs a command string; review whether untrusted input can reach it.
       severity: WARNING

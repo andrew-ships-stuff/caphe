@@ -4,38 +4,39 @@ This tree is the reviewed source for Caphe's offline Opengrep packs. Every rule 
 
 Each `core/`, `infrastructure/`, and `experimental/` YAML file contains exactly one rule, its rationale and severity rationale, supported engine, provenance, and positive and negative fixtures. Stable IDs begin with `caphe.`. Keep an old ID in `aliases.json` if a rename is unavoidable; a rename also requires a migration note because suppressions use IDs. Auto-fixes are disallowed.
 
-`core` is the default high-signal pack. `go`, `python`, `javascript`, and `typescript` are subsets of core. `infrastructure` and `experimental` are opt-in. The exact fixture-backed coverage in version 1.1.0 is:
+`core` is the default high-signal pack. `go`, `python`, `javascript`, and `typescript` are subsets of core. `infrastructure` and `experimental` are opt-in. The exact fixture-backed coverage in version 1.2.0 is:
 
 | Pack | Language | Tested observations |
 | --- | --- | --- |
-| core | Go | shell command execution, concatenated and `fmt.Sprintf` SQL query text, `html/template` string trust, TLS verification bypass |
+| core | Go | shell command execution, concatenated and `fmt.Sprintf` SQL query text, `html/template` string trust, TLS verification bypass, request-query redirect |
 | core | Python | shell subprocess, pickle deserialization, eval, request path joined into an opened file, formatted SQL query text, `verify=False` requests, unverified SSL contexts, insecure `mktemp` names |
-| core | JavaScript | TLS verification bypass, child process shell execution (`exec`, `spawn`, `execSync`), eval |
-| core | TypeScript | TLS verification bypass |
-| core | Java | command execution, concatenated SQL, weak algorithms and ECB mode, `ObjectInputStream`, Jackson default typing, permissive XML parser settings, trust-all trust managers |
-| core | Kotlin | command execution, weak algorithms and ECB mode, `ObjectInputStream` |
-| core | Scala | command execution, weak algorithms and ECB mode |
-| core | Rust | shell child processes, disabled certificate or hostname verification |
-| core | C | shell command execution, non-literal format strings |
-| core | C++ | shell command execution, non-literal format strings |
-| core | C# | `BinaryFormatter`, permissive DTD settings, weak algorithms and ECB mode, concatenated command text |
-| core | PHP | eval, shell execution functions, superglobal include, `unserialize`, concatenated SQL |
-| core | Ruby | eval, subprocess execution |
+| core | JavaScript | TLS verification bypass, child process shell execution, eval, Express request redirects and file responses, URL query to `innerHTML` |
+| core | TypeScript | TLS verification bypass, Angular query values passed to HTML and resource URL trust bypasses |
+| core | Java | command execution, concatenated SQL, weak algorithms and ECB mode, `ObjectInputStream`, Jackson default typing, permissive XML parser settings, trust-all managers, disabled secure XML processing |
+| core | Kotlin | command execution, weak algorithms and ECB mode, `ObjectInputStream`, disabled secure XML processing |
+| core | Scala | command execution, weak algorithms and ECB mode, disabled secure XML processing |
+| core | Rust | shell child processes, disabled certificate or hostname verification, world-writable Unix permissions |
+| core | C | shell command execution, non-literal format strings, race-prone temporary filename generation |
+| core | C++ | shell command execution, non-literal format strings, race-prone temporary filename generation |
+| core | C# | `BinaryFormatter`, permissive DTD settings, weak algorithms and ECB mode, concatenated command text, unencoded request-query HTML |
+| core | PHP | eval, shell execution functions, superglobal include, `unserialize`, concatenated SQL, request extraction and Location headers |
+| core | Ruby | eval, subprocess execution, Rails HTML trust and external redirect of request values |
 | core | Solidity | `tx.origin` authorization checks |
 | infrastructure | Terraform | public SSH and RDP ingress, public datastore/cache ports, public S3 canned ACLs, unencrypted RDS and EBS |
 | infrastructure | Dockerfile | explicit `USER root`, curl-piped-to-shell build steps, remote `ADD` |
 | infrastructure | Kubernetes YAML | `privileged` containers, host PID/network namespaces |
-| experimental | Python | `yaml.UnsafeLoader` deserialization, weak hashes |
+| experimental | Python | unsafe YAML loaders, trusted tar extraction, weak hashes |
 | experimental | Go, JavaScript | weak hashes |
 | experimental | C, C++ | unbounded string copies |
-| experimental | Lua, VB, OCaml, Clojure, Crystal, R, bash | shell and command-execution indicators, `eval`, pipe-to-shell |
+| experimental | Lua, VB, OCaml, Clojure, Crystal, R, bash | shell and command-execution indicators, `eval`, pipe-to-shell, dynamic loading, deserialization, request file read, remote code sourcing, disabled curl verification |
 | experimental | Ruby | `YAML.load` |
+| experimental | PHP, Solidity | direct request output, unchecked balance subtraction |
 
 In the pinned engine the `javascript` language also parses `.ts` files, so JavaScript rules apply to TypeScript sources; `typescript` rules apply only to `.ts`. The engine maps no language to OpenTofu `.tofu` files, so Terraform rules apply to `.tf` and `.hcl` only.
 
 Patterns identify constructs that merit review. They do not generally establish attacker control or a working exploit. The Terraform patterns cover individual AWS resource shapes; the Dockerfile patterns do not distinguish build and final stages; individual TLS patterns cover one option each. Other languages and APIs are outside this tested coverage.
 
-Run `go run ./scripts/build-rulepacks` from the repository root after editing a rule. The builder sorts sources, validates one rule per file, metadata and fixtures, rejects duplicate IDs, then emits canonical packs and SHA-256 identities into `internal/rulepack/packs/`. `go run ./scripts/build-rulepacks --check` fails if generated bytes differ. The generator and embedded manifest pin Opengrep 2.2.0 and pack version 1.1.0. Update the pack version when rule behavior changes.
+Run `go run ./scripts/build-rulepacks` from the repository root after editing a rule. The builder sorts sources, validates one rule per file, metadata and fixtures, rejects duplicate IDs, then emits canonical packs and SHA-256 identities into `internal/rulepack/packs/`. `go run ./scripts/build-rulepacks --check` fails if generated bytes differ. The generator and embedded manifest pin Opengrep 2.2.0 and pack version 1.2.0. Update the pack version when rule behavior changes.
 
 Run exact positive and negative fixtures using the pinned real engine:
 

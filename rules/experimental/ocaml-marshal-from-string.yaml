@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: MIT
+rules:
+  - id: caphe.ocaml.deserialization.marshal-from-string
+    message: OCaml unmarshals a string into a runtime value; review whether the serialized bytes are trusted.
+    severity: WARNING
+    languages: [ocaml]
+    patterns:
+      - pattern: Marshal.from_string $BYTES $OFFSET
+    metadata:
+      owner: Caphe
+      supported_engine: "2.2.0"
+      provenance: Original Caphe rule
+      license: MIT
+      rationale: Marshal reconstructs OCaml runtime values from serialized bytes without a schema or independent trust check.
+      severity_rationale: The bytes may come from a trusted local producer; the pattern does not establish their origin.
+      fixtures:
+        positive: tests/fixtures/rules/experimental/ocaml-marshal-from-string/positive.ml
+        negative: tests/fixtures/rules/experimental/ocaml-marshal-from-string/negative.ml
+        expected_start_line: 2
+        expected_end_line: 2

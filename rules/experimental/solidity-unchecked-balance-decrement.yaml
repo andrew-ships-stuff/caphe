@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: MIT
+rules:
+  - id: caphe.solidity.arithmetic.unchecked-balance-decrement
+    message: A caller balance is decremented with overflow checks disabled.
+    severity: WARNING
+    languages: [solidity]
+    patterns:
+      - pattern: 'unchecked { balances[msg.sender] -= $AMOUNT; }'
+    metadata:
+      owner: Caphe
+      supported_engine: "2.2.0"
+      provenance: Original Caphe rule
+      license: MIT
+      rationale: An unchecked subtraction wraps if the requested amount exceeds the recorded balance.
+      severity_rationale: A guard outside the block may prove the subtraction safe; the rule only identifies the arithmetic context.
+      fixtures:
+        positive: tests/fixtures/rules/experimental/solidity-unchecked-balance-decrement/positive.sol
+        negative: tests/fixtures/rules/experimental/solidity-unchecked-balance-decrement/negative.sol
+        expected_start_line: 8
+        expected_end_line: 8

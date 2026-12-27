@@ -26,6 +26,24 @@ rules:
             negative: tests/fixtures/rules/core/c-format-string/negative.c
             expected_start_line: 4
             expected_end_line: 4
+    - id: caphe.c.tempfile.insecure-name
+      message: tmpnam returns a temporary path without creating the file, leaving a race window.
+      severity: WARNING
+      languages: [c]
+      patterns:
+        - pattern: tmpnam($BUF)
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: Another process can create a file at the chosen name before this program opens it.
+        severity_rationale: The race matters when the name is subsequently used for a file operation, which this pattern does not establish.
+        fixtures:
+            positive: tests/fixtures/rules/core/c-insecure-temp-name/positive.c
+            negative: tests/fixtures/rules/core/c-insecure-temp-name/negative.c
+            expected_start_line: 4
+            expected_end_line: 4
     - id: caphe.c.injection.system-call
       message: A shell command is executed from C code; review whether untrusted input can reach it.
       severity: WARNING
@@ -73,6 +91,24 @@ rules:
             negative: tests/fixtures/rules/core/cpp-format-string/negative.cpp
             expected_start_line: 4
             expected_end_line: 4
+    - id: caphe.cpp.tempfile.insecure-name
+      message: tmpnam returns a temporary path without creating the file, leaving a race window.
+      severity: WARNING
+      languages: [cpp]
+      patterns:
+        - pattern: std::tmpnam($BUF)
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: Another process can create a file at the chosen name before this program opens it.
+        severity_rationale: The race matters when the name is subsequently used for a file operation, which this pattern does not establish.
+        fixtures:
+            positive: tests/fixtures/rules/core/cpp-insecure-temp-name/positive.cpp
+            negative: tests/fixtures/rules/core/cpp-insecure-temp-name/negative.cpp
+            expected_start_line: 4
+            expected_end_line: 4
     - id: caphe.cpp.injection.system-call
       message: A shell command is executed from C++ code; review whether untrusted input can reach it.
       severity: WARNING
@@ -111,6 +147,24 @@ rules:
             negative: tests/fixtures/rules/core/csharp-binary-formatter/negative.cs
             expected_start_line: 5
             expected_end_line: 5
+    - id: caphe.csharp.xss.htmlstring-request-query
+      message: A query value is wrapped as unencoded HTML.
+      severity: ERROR
+      languages: [csharp]
+      patterns:
+        - pattern: 'new HtmlString(Request.Query[$KEY].ToString())'
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: HtmlString bypasses ASP.NET Core HTML encoding while Request.Query is supplied by a client.
+        severity_rationale: Rendering the resulting value can execute injected markup; surrounding sanitization must be reviewed.
+        fixtures:
+            positive: tests/fixtures/rules/core/csharp-htmlstring-request-query/positive.cs
+            negative: tests/fixtures/rules/core/csharp-htmlstring-request-query/negative.cs
+            expected_start_line: 6
+            expected_end_line: 6
     - id: caphe.csharp.sql.command-text-concat
       message: Command text is assembled by concatenation; review input and use parameters.
       severity: WARNING
@@ -169,6 +223,24 @@ rules:
         fixtures:
             positive: tests/fixtures/rules/core/csharp-xxe-dtd/positive.cs
             negative: tests/fixtures/rules/core/csharp-xxe-dtd/negative.cs
+            expected_start_line: 6
+            expected_end_line: 6
+    - id: caphe.go.redirect.request-query
+      message: A request query value is used directly as an HTTP redirect destination.
+      severity: WARNING
+      languages: [go]
+      patterns:
+        - pattern: 'http.Redirect($W, $R, $R.URL.Query().Get($KEY), $CODE)'
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: Redirect accepts absolute destinations, so a query value can send the browser to an outside origin.
+        severity_rationale: A surrounding validation or allowlist may constrain the value; the matched call alone does not prove an open redirect.
+        fixtures:
+            positive: tests/fixtures/rules/core/go-request-query-redirect/positive.go
+            negative: tests/fixtures/rules/core/go-request-query-redirect/negative.go
             expected_start_line: 6
             expected_end_line: 6
     - id: caphe.go.shell-command
@@ -398,6 +470,24 @@ rules:
             negative: tests/fixtures/rules/core/java-weak-algorithm/negative.java
             expected_start_line: 5
             expected_end_line: 5
+    - id: caphe.java.xml.secure-processing-disabled
+      message: XML secure processing is explicitly disabled, removing parser resource limits and restrictions.
+      severity: WARNING
+      languages: [java]
+      patterns:
+        - pattern: $FACTORY.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, false)
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: Disabling JAXP secure processing weakens limits on entity expansion and other parser behavior.
+        severity_rationale: This is an explicit security-control bypass, but risk depends on whether untrusted XML reaches the factory.
+        fixtures:
+            positive: tests/fixtures/rules/core/java-xml-secure-processing-disabled/positive.java
+            negative: tests/fixtures/rules/core/java-xml-secure-processing-disabled/negative.java
+            expected_start_line: 7
+            expected_end_line: 7
     - id: caphe.java.xml.xxe-configuration
       message: An XML parser is configured to allow DTDs or external entities; review whether untrusted XML is parsed.
       severity: WARNING
@@ -456,6 +546,68 @@ rules:
             negative: tests/fixtures/rules/core/javascript-eval/negative.js
             expected_start_line: 1
             expected_end_line: 1
+    - id: caphe.javascript.redirect.request-destination
+      message: An Express redirect uses a request field directly as its destination; validate allowed destinations.
+      severity: WARNING
+      languages: [javascript]
+      patterns:
+        - pattern-either:
+            - pattern: $RES.redirect($REQ.query.$KEY)
+            - pattern: $RES.redirect($REQ.body.$KEY)
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: Express places the supplied redirect target in the Location header without checking its destination.
+        severity_rationale: A separate validation or redirect allowlist may constrain the request field before this call.
+        fixtures:
+            positive: tests/fixtures/rules/core/javascript-express-request-redirect/positive.js
+            negative: tests/fixtures/rules/core/javascript-express-request-redirect/negative.js
+            expected_start_line: 2
+            expected_end_line: 2
+    - id: caphe.javascript.path.request-sendfile
+      message: An Express file response uses a request field directly as its path; constrain the served files.
+      severity: WARNING
+      languages: [javascript]
+      patterns:
+        - pattern-either:
+            - pattern: $RES.sendFile($REQ.query.$KEY)
+            - pattern: $RES.sendFile($REQ.body.$KEY)
+            - pattern: $RES.download($REQ.query.$KEY)
+            - pattern: $RES.download($REQ.body.$KEY)
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: A client-supplied file path controls which file Express sends unless the application constrains it.
+        severity_rationale: Request validation or file allowlisting may be present outside the matched call.
+        fixtures:
+            positive: tests/fixtures/rules/core/javascript-express-request-sendfile/positive.js
+            negative: tests/fixtures/rules/core/javascript-express-request-sendfile/negative.js
+            expected_start_line: 2
+            expected_end_line: 2
+    - id: caphe.javascript.xss.location-innerhtml
+      message: A URL query value is assigned directly to innerHTML; render it as text or sanitize it first.
+      severity: WARNING
+      languages: [javascript]
+      patterns:
+        - pattern-either:
+            - pattern: $ELEMENT.innerHTML = new URLSearchParams(location.search).get($KEY)
+            - pattern: $ELEMENT.innerHTML = new URLSearchParams(window.location.search).get($KEY)
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: URL query parameters are client-controlled and innerHTML parses strings as markup.
+        severity_rationale: Browser policy or the receiving element's context may constrain exploitation, which this pattern does not inspect.
+        fixtures:
+            positive: tests/fixtures/rules/core/javascript-location-innerhtml/positive.js
+            negative: tests/fixtures/rules/core/javascript-location-innerhtml/negative.js
+            expected_start_line: 2
+            expected_end_line: 2
     - id: caphe.javascript.injection.shell-spawn
       message: A child process is started through a shell; review the command data source.
       severity: WARNING
@@ -567,6 +719,24 @@ rules:
             negative: tests/fixtures/rules/core/kotlin-weak-algorithm/negative.kt
             expected_start_line: 5
             expected_end_line: 5
+    - id: caphe.kotlin.xml.secure-processing-disabled
+      message: XML secure processing is explicitly disabled, removing parser resource limits and restrictions.
+      severity: WARNING
+      languages: [kotlin]
+      patterns:
+        - pattern: $FACTORY.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, false)
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: Disabling JAXP secure processing weakens limits on entity expansion and other parser behavior.
+        severity_rationale: This is an explicit security-control bypass, but risk depends on whether untrusted XML reaches the factory.
+        fixtures:
+            positive: tests/fixtures/rules/core/kotlin-xml-secure-processing-disabled/positive.kt
+            negative: tests/fixtures/rules/core/kotlin-xml-secure-processing-disabled/negative.kt
+            expected_start_line: 6
+            expected_end_line: 6
     - id: caphe.php.injection.eval
       message: Eval executes a PHP expression; review the data source.
       severity: WARNING
@@ -583,6 +753,27 @@ rules:
         fixtures:
             positive: tests/fixtures/rules/core/php-eval/positive.php
             negative: tests/fixtures/rules/core/php-eval/negative.php
+            expected_start_line: 3
+            expected_end_line: 3
+    - id: caphe.php.variables.extract-superglobal
+      message: Request fields are imported as local variables and may overwrite existing values.
+      severity: WARNING
+      languages: [php]
+      patterns:
+        - pattern-either:
+            - pattern: 'extract($_GET)'
+            - pattern: 'extract($_POST)'
+            - pattern: 'extract($_REQUEST)'
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: The default extract mode overwrites existing variables when request keys share their names.
+        severity_rationale: A real security impact depends on which variables the surrounding code uses after extraction.
+        fixtures:
+            positive: tests/fixtures/rules/core/php-extract-superglobal/positive.php
+            negative: tests/fixtures/rules/core/php-extract-superglobal/negative.php
             expected_start_line: 3
             expected_end_line: 3
     - id: caphe.php.injection.include-superglobal
@@ -609,6 +800,27 @@ rules:
         fixtures:
             positive: tests/fixtures/rules/core/php-include-superglobal/positive.php
             negative: tests/fixtures/rules/core/php-include-superglobal/negative.php
+            expected_start_line: 3
+            expected_end_line: 3
+    - id: caphe.php.redirect.location-header-superglobal
+      message: A request parameter controls an HTTP Location header; constrain redirect destinations.
+      severity: WARNING
+      languages: [php]
+      patterns:
+        - pattern-either:
+            - pattern: 'header("Location: " . $_GET[$KEY])'
+            - pattern: 'header("Location: " . $_POST[$KEY])'
+            - pattern: 'header("Location: " . $_REQUEST[$KEY])'
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: PHP sends a Location header to the client as a redirect, and a request parameter can choose an external destination.
+        severity_rationale: The pattern proves direct request input in the header but does not establish route reachability or prior validation.
+        fixtures:
+            positive: tests/fixtures/rules/core/php-location-header-superglobal/positive.php
+            negative: tests/fixtures/rules/core/php-location-header-superglobal/negative.php
             expected_start_line: 3
             expected_end_line: 3
     - id: caphe.php.sql.query-concat
@@ -711,6 +923,24 @@ rules:
             negative: tests/fixtures/rules/core/python-insecure-mktemp/negative.py
             expected_start_line: 5
             expected_end_line: 5
+    - id: caphe.python.deserialization.pickle-load
+      message: Pickle file deserialization can execute code; review the origin of the stream.
+      severity: WARNING
+      languages: [python]
+      patterns:
+        - pattern: pickle.load($STREAM)
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: Loading a pickle stream can invoke attacker-selected object reconstruction behavior.
+        severity_rationale: The pattern does not establish that the stream is untrusted.
+        fixtures:
+            positive: tests/fixtures/rules/core/python-pickle-load/positive.py
+            negative: tests/fixtures/rules/core/python-pickle-load/negative.py
+            expected_start_line: 3
+            expected_end_line: 3
     - id: caphe.python.deserialization.pickle-loads
       message: Pickle deserialization can execute code; review the origin of these bytes.
       severity: WARNING
@@ -840,6 +1070,42 @@ rules:
             negative: tests/fixtures/rules/core/ruby-eval/negative.rb
             expected_start_line: 2
             expected_end_line: 2
+    - id: caphe.ruby.rails.redirect.params-other-host
+      message: A request parameter controls a redirect that explicitly allows another host.
+      severity: WARNING
+      languages: [ruby]
+      patterns:
+        - pattern: "redirect_to params[$KEY], allow_other_host: true"
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: The explicit host allowance permits an attacker-supplied absolute URL in a direct request parameter to redirect off site.
+        severity_rationale: The pattern does not establish that the route is reachable or that other validation is absent.
+        fixtures:
+            positive: tests/fixtures/rules/core/ruby-rails-params-external-redirect/positive.rb
+            negative: tests/fixtures/rules/core/ruby-rails-params-external-redirect/negative.rb
+            expected_start_line: 2
+            expected_end_line: 2
+    - id: caphe.ruby.rails.xss.params-html-safe
+      message: A request parameter is marked safe for HTML output without escaping.
+      severity: WARNING
+      languages: [ruby]
+      patterns:
+        - pattern: params[$KEY].html_safe
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: Rails html_safe marks a string as trusted HTML, so direct request text can bypass output escaping.
+        severity_rationale: The pattern proves direct marking of a request parameter but not that a view renders the value.
+        fixtures:
+            positive: tests/fixtures/rules/core/ruby-rails-params-html-safe/positive.rb
+            negative: tests/fixtures/rules/core/ruby-rails-params-html-safe/negative.rb
+            expected_start_line: 2
+            expected_end_line: 2
     - id: caphe.ruby.injection.system-call
       message: A subprocess is started; review whether untrusted input can reach the command.
       severity: WARNING
@@ -904,6 +1170,24 @@ rules:
             negative: tests/fixtures/rules/core/rust-command-shell/negative.rs
             expected_start_line: 4
             expected_end_line: 4
+    - id: caphe.rust.permissions.world-writable
+      message: A file or directory is assigned world-writable Unix permissions.
+      severity: WARNING
+      languages: [rust]
+      patterns:
+        - pattern: 'fs::set_permissions($PATH, fs::Permissions::from_mode(0o777))'
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: Mode 0o777 grants write access to every Unix user when applied as file permissions.
+        severity_rationale: The impact depends on the path, filesystem controls, and whether the call succeeds.
+        fixtures:
+            positive: tests/fixtures/rules/core/rust-world-writable-permissions/positive.rs
+            negative: tests/fixtures/rules/core/rust-world-writable-permissions/negative.rs
+            expected_start_line: 5
+            expected_end_line: 5
     - id: caphe.scala.injection.command-exec
       message: The Java runtime executes a command; review whether untrusted input can reach it.
       severity: WARNING
@@ -954,6 +1238,24 @@ rules:
             negative: tests/fixtures/rules/core/scala-weak-algorithm/negative.scala
             expected_start_line: 5
             expected_end_line: 5
+    - id: caphe.scala.xml.secure-processing-disabled
+      message: XML secure processing is explicitly disabled, removing parser resource limits and restrictions.
+      severity: WARNING
+      languages: [scala]
+      patterns:
+        - pattern: $FACTORY.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, false)
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: Disabling JAXP secure processing weakens limits on entity expansion and other parser behavior.
+        severity_rationale: This is an explicit security-control bypass, but risk depends on whether untrusted XML reaches the factory.
+        fixtures:
+            positive: tests/fixtures/rules/core/scala-xml-secure-processing-disabled/positive.scala
+            negative: tests/fixtures/rules/core/scala-xml-secure-processing-disabled/negative.scala
+            expected_start_line: 6
+            expected_end_line: 6
     - id: caphe.solidity.auth.tx-origin
       message: Authorization is based on tx.origin, which is the external account rather than the immediate caller.
       severity: WARNING
@@ -974,6 +1276,42 @@ rules:
             negative: tests/fixtures/rules/core/solidity-tx-origin/negative.sol
             expected_start_line: 8
             expected_end_line: 8
+    - id: caphe.typescript.xss.angular-query-trust-html
+      message: An Angular HTML trust bypass receives a route query value directly; do not mark user input as trusted HTML.
+      severity: WARNING
+      languages: [typescript]
+      patterns:
+        - pattern: $SANITIZER.bypassSecurityTrustHtml($ROUTE.snapshot.queryParams[$KEY])
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: Angular skips HTML sanitization for values passed through this trust bypass while route query values are user controlled.
+        severity_rationale: Template binding and browser policy still determine the effect; this pattern does not inspect either.
+        fixtures:
+            positive: tests/fixtures/rules/core/typescript-angular-query-trust-html/positive.ts
+            negative: tests/fixtures/rules/core/typescript-angular-query-trust-html/negative.ts
+            expected_start_line: 2
+            expected_end_line: 2
+    - id: caphe.typescript.xss.angular-query-trust-resource-url
+      message: An Angular resource URL trust bypass receives a route query value directly; restrict resource destinations.
+      severity: WARNING
+      languages: [typescript]
+      patterns:
+        - pattern: $SANITIZER.bypassSecurityTrustResourceUrl($ROUTE.snapshot.queryParams[$KEY])
+      metadata:
+        owner: Caphe
+        supported_engine: "2.2.0"
+        provenance: Original Caphe rule
+        license: MIT
+        rationale: Angular permits trusted resource URLs to load executable content and route query values are user controlled.
+        severity_rationale: The value must reach a resource URL binding to have an effect, which this pattern does not inspect.
+        fixtures:
+            positive: tests/fixtures/rules/core/typescript-angular-query-trust-resource-url/positive.ts
+            negative: tests/fixtures/rules/core/typescript-angular-query-trust-resource-url/negative.ts
+            expected_start_line: 2
+            expected_end_line: 2
     - id: caphe.typescript.tls-verification-disabled
       message: TLS certificate verification is disabled in these options.
       severity: WARNING

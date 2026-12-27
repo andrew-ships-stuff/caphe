@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: MIT
+rules:
+  - id: caphe.php.variables.extract-superglobal
+    message: Request fields are imported as local variables and may overwrite existing values.
+    severity: WARNING
+    languages: [php]
+    patterns:
+      - pattern-either:
+          - pattern: 'extract($_GET)'
+          - pattern: 'extract($_POST)'
+          - pattern: 'extract($_REQUEST)'
+    metadata:
+      owner: Caphe
+      supported_engine: "2.2.0"
+      provenance: Original Caphe rule
+      license: MIT
+      rationale: The default extract mode overwrites existing variables when request keys share their names.
+      severity_rationale: A real security impact depends on which variables the surrounding code uses after extraction.
+      fixtures:
+        positive: tests/fixtures/rules/core/php-extract-superglobal/positive.php
+        negative: tests/fixtures/rules/core/php-extract-superglobal/negative.php
+        expected_start_line: 3
+        expected_end_line: 3

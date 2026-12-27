@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: MIT
+rules:
+  - id: caphe.scala.xml.secure-processing-disabled
+    message: XML secure processing is explicitly disabled, removing parser resource limits and restrictions.
+    severity: WARNING
+    languages: [scala]
+    patterns:
+      - pattern: $FACTORY.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, false)
+    metadata:
+      owner: Caphe
+      supported_engine: "2.2.0"
+      provenance: Original Caphe rule
+      license: MIT
+      rationale: Disabling JAXP secure processing weakens limits on entity expansion and other parser behavior.
+      severity_rationale: This is an explicit security-control bypass, but risk depends on whether untrusted XML reaches the factory.
+      fixtures:
+        positive: tests/fixtures/rules/core/scala-xml-secure-processing-disabled/positive.scala
+        negative: tests/fixtures/rules/core/scala-xml-secure-processing-disabled/negative.scala
+        expected_start_line: 6
+        expected_end_line: 6

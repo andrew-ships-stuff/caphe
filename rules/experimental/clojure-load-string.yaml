@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: MIT
+rules:
+  - id: caphe.clojure.injection.load-string
+    message: Clojure source text is read and evaluated; review whether untrusted input can reach it.
+    severity: WARNING
+    languages: [clojure]
+    patterns:
+      - pattern: (load-string $SOURCE)
+    metadata:
+      owner: Caphe
+      supported_engine: "2.2.0"
+      provenance: Original Caphe rule
+      license: MIT
+      rationale: load-string reads and evaluates Clojure forms from a string.
+      severity_rationale: The pattern proves evaluation but cannot establish whether the source is attacker controlled.
+      fixtures:
+        positive: tests/fixtures/rules/experimental/clojure-load-string/positive.clj
+        negative: tests/fixtures/rules/experimental/clojure-load-string/negative.clj
+        expected_start_line: 4
+        expected_end_line: 4

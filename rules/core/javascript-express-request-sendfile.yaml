@@ -1,0 +1,24 @@
+# SPDX-License-Identifier: MIT
+rules:
+  - id: caphe.javascript.path.request-sendfile
+    message: An Express file response uses a request field directly as its path; constrain the served files.
+    severity: WARNING
+    languages: [javascript]
+    patterns:
+      - pattern-either:
+          - pattern: $RES.sendFile($REQ.query.$KEY)
+          - pattern: $RES.sendFile($REQ.body.$KEY)
+          - pattern: $RES.download($REQ.query.$KEY)
+          - pattern: $RES.download($REQ.body.$KEY)
+    metadata:
+      owner: Caphe
+      supported_engine: "2.2.0"
+      provenance: Original Caphe rule
+      license: MIT
+      rationale: A client-supplied file path controls which file Express sends unless the application constrains it.
+      severity_rationale: Request validation or file allowlisting may be present outside the matched call.
+      fixtures:
+        positive: tests/fixtures/rules/core/javascript-express-request-sendfile/positive.js
+        negative: tests/fixtures/rules/core/javascript-express-request-sendfile/negative.js
+        expected_start_line: 2
+        expected_end_line: 2

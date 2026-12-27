@@ -3,51 +3,51 @@
   "packs": [
     {
       "name": "core",
-      "version": "1.1.0",
-      "digest": "sha256:e7c788fcc7e7b3d1b2dbc7a4cae0228249799d07aad2741e176a55e6ddaad5ee",
-      "ruleCount": 48,
+      "version": "1.2.0",
+      "digest": "sha256:593ee24548b402e4dad4327cbcdd7806101e3b245ccb9d5f02f7292f6cbfbaed",
+      "ruleCount": 66,
       "engineVersion": "2.2.0"
     },
     {
       "name": "experimental",
-      "version": "1.1.0",
-      "digest": "sha256:667e289b630563c0bc7a5b60385315cc747b0798184edfa335816b382b7f31bc",
-      "ruleCount": 15,
+      "version": "1.2.0",
+      "digest": "sha256:5fe8f012ecb0a1af0b91e016341f6b832aac812a6ce5c3932f8de9df031d6e25",
+      "ruleCount": 26,
       "engineVersion": "2.2.0"
     },
     {
       "name": "go",
-      "version": "1.1.0",
-      "digest": "sha256:d292125f5ac1f210befe175377dbab89a7657ccc6ca5be71fee81c601c658fe9",
-      "ruleCount": 5,
+      "version": "1.2.0",
+      "digest": "sha256:8feb617ad1436f298448b2cb687562f89caa9fcd0a9652e2de86d965639fcbf7",
+      "ruleCount": 6,
       "engineVersion": "2.2.0"
     },
     {
       "name": "infrastructure",
-      "version": "1.1.0",
+      "version": "1.2.0",
       "digest": "sha256:d4a255e8be76edc3872c72791742cab457caec2e1bc551c2c6276c4152990c03",
       "ruleCount": 11,
       "engineVersion": "2.2.0"
     },
     {
       "name": "javascript",
-      "version": "1.1.0",
-      "digest": "sha256:1e694b49bd622bd4132fa3b5da058cd8c293b95512642d3091c7864a682d1095",
-      "ruleCount": 4,
+      "version": "1.2.0",
+      "digest": "sha256:ef292647f35268f540fc39b2701b998b804943b5d5476926c725d9bd43e7644f",
+      "ruleCount": 7,
       "engineVersion": "2.2.0"
     },
     {
       "name": "python",
-      "version": "1.1.0",
-      "digest": "sha256:a3cebd7d62ca7dbee11f7a84e4b98d6d2daf5b5d1abfc8d992dc39154a1690a7",
-      "ruleCount": 8,
+      "version": "1.2.0",
+      "digest": "sha256:681053d7bef03ac0f41702a4d817a1ec95f6da6a6a00cf0b7051fd9c0432a84d",
+      "ruleCount": 9,
       "engineVersion": "2.2.0"
     },
     {
       "name": "typescript",
-      "version": "1.1.0",
-      "digest": "sha256:ed276695724c48133f70aa0ed1cbebe5c81dd80a36b1319dcedcbf6c99bfd9cd",
-      "ruleCount": 1,
+      "version": "1.2.0",
+      "digest": "sha256:23df63591c657e9a143c8c22defaac0491cfda9998169a9e5f15dc428122591e",
+      "ruleCount": 3,
       "engineVersion": "2.2.0"
     }
   ],

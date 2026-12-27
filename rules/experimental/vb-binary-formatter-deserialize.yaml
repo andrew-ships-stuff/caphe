@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: MIT
+rules:
+  - id: caphe.vb.deserialization.binary-formatter
+    message: BinaryFormatter deserialization can execute attacker-selected object behavior.
+    severity: WARNING
+    languages: [vb]
+    patterns:
+      - pattern: (New BinaryFormatter()).Deserialize($STREAM)
+    metadata:
+      owner: Caphe
+      supported_engine: "2.2.0"
+      provenance: Original Caphe rule
+      license: MIT
+      rationale: BinaryFormatter can construct arbitrary types from a serialized stream and is considered insecure by Microsoft.
+      severity_rationale: This explicit construction pattern does not prove that the stream is untrusted or that the implementation is enabled.
+      fixtures:
+        positive: tests/fixtures/rules/experimental/vb-binary-formatter-deserialize/positive.vb
+        negative: tests/fixtures/rules/experimental/vb-binary-formatter-deserialize/negative.vb
+        expected_start_line: 3
+        expected_end_line: 3

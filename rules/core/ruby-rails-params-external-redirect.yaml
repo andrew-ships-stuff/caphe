@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: MIT
+rules:
+  - id: caphe.ruby.rails.redirect.params-other-host
+    message: A request parameter controls a redirect that explicitly allows another host.
+    severity: WARNING
+    languages: [ruby]
+    patterns:
+      - pattern: "redirect_to params[$KEY], allow_other_host: true"
+    metadata:
+      owner: Caphe
+      supported_engine: "2.2.0"
+      provenance: Original Caphe rule
+      license: MIT
+      rationale: The explicit host allowance permits an attacker-supplied absolute URL in a direct request parameter to redirect off site.
+      severity_rationale: The pattern does not establish that the route is reachable or that other validation is absent.
+      fixtures:
+        positive: tests/fixtures/rules/core/ruby-rails-params-external-redirect/positive.rb
+        negative: tests/fixtures/rules/core/ruby-rails-params-external-redirect/negative.rb
+        expected_start_line: 2
+        expected_end_line: 2
