@@ -57,6 +57,14 @@ Initializes local state and adds only missing repository security configuration.
 
 Prints the Caphe version, compiler version, Go runtime, OS, and architecture.
 
+### `caphe model init`, `collect`, `review`, and `hypothesize`
+
+`caphe model init --output review.json` writes a noninteractive JSON review template without overwriting an existing file. `caphe model review --input review.json --output report.json` validates supplied evidence and produces deterministic checks, scoped requirement answers, next steps, and deployment-specific threat prompts. Input and output default to `-` for stdin/stdout; `init` only has `--output`. Input is limited to 2 MiB. A valid report exits 0 regardless of assessment; invalid input and I/O errors exit 1. Assessments are `eligible_for_human_review`, `incomplete`, `conflicting`, or `policy_blocked`; none is approval.
+
+`caphe model collect --collection owner/name --config policy-and-use.json --output-dir NEW_DIRECTORY` fetches public Hugging Face collection/model metadata and pinned model-card excerpts, then writes per-model requests/reports, `summary.json`, and a readable `summary.md`. It refuses an existing output directory. `caphe model hypothesize --input REQUEST --endpoint http://PRIVATE_IP:PORT/v1 --analysis-model ID --output HYPOTHESES.json` asks an explicitly selected private OpenAI-compatible service for bounded, cited, unverified threat hypotheses. It accepts public-source requests only and cannot change the deterministic report. See [AI model security review](model-review.md) for the Gemma 4 example, evidence limits, and policy contract.
+
+`caphe model hypothesize-collection --input-dir COLLECTION_OUTPUT --output-dir NEW_DIRECTORY --endpoint http://PRIVATE_IP:PORT/v1 --analysis-model ID [--max-models 20]` applies that optional step to every request, sequentially, within a 15-minute total budget. The new directory contains one file per successful hypothesis and `summary.json` with `generated` or `skipped` for each model. The maximum is 100 calls when explicitly raised.
+
 ### `caphe system tls-probe HOST:PORT`
 
 Measures one TLS hop with normal certificate and hostname validation. `--require-pq` requires an observed hybrid ML-KEM key exchange; `--classical-only` offers only X25519/P-256 to test fallback. `--server-name` sets SNI and the validated hostname, and `--ca-file` adds a trusted PEM CA. Run against each TLS terminator separately; this command does not probe an HTTP backend hidden behind a load balancer.

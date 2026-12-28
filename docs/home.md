@@ -26,6 +26,7 @@ See [Getting started](getting-started.md) for platform-specific installation, ou
 | Deploy a self-hosted service | [Cluster execution](cluster.md) · [Deployment guides](deployments.md) |
 | Run workers on AWS or use an external queue | [AWS deployment](aws.md) · [SQS and Lambda workers](aws-lambda.md) · [Temporal](temporal.md) |
 | Set up pull-request security review | [GitHub CI](github-ci.md) |
+| Review a new AI model | [AI model security review](model-review.md) |
 | Understand the limits and trust boundaries | [Security model](security.md) |
 | Contribute, release, or see what is planned | [Contributing rules](rules-contributing.md) · [Releasing](releasing.md) · [Roadmap](roadmap.md) |
 
@@ -52,6 +53,7 @@ The deterministic workflow and scanner observations remain authoritative. Option
 - [Architecture](architecture.md) · [Scanner adapters](adapters.md) · [Platform support](platform-support.md)
 - [Audit bundles](audit.md) · [Workflows and lockfiles](workflows.md) · [CLI reference](cli.md)
 - [CPU inference](inference.md) · [Compiled AI boundary](compiled-ai.md) · [Security model](security.md)
+- [AI model security review](model-review.md)
 
 ### Run Caphe as a service
 

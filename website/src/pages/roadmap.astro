@@ -2,7 +2,7 @@
 import BaseLayout from '../layouts/BaseLayout.astro';
 import { Check, LoaderCircle, CalendarClock } from '@lucide/astro';
 const phases = [
-  { n: '01', title: 'Deterministic CLI and scanner orchestration', status: 'available', detail: 'Go CLI, local SQLite/artifacts, fixed DAG execution, ten typed scanner adapters including optional offline Zizmor, and JSON/SARIF/HTML reports.' },
+  { n: '01', title: 'Deterministic CLI and scanner orchestration', status: 'available', detail: 'Go CLI, local SQLite/artifacts, fixed DAG execution, ten typed scanner adapters including optional offline Zizmor, JSON/SARIF/HTML reports, and scriptable model reviews with public Hugging Face collection intake.' },
   { n: '02', title: 'Workflow compilation', status: 'available', detail: 'Typed v1alpha1 YAML, security/syntax gates, canonical lock ordering, content-pinned embedded Opengrep core rules, selected typed task-output references, bounded retries and timeouts, and SHA-256 validation. Local resume verifies target snapshots and reusable results.' },
   { n: '03', title: 'Unified evidence graph', status: 'in-progress', detail: 'Evidence types, statuses, provenance, scanner observations, and exact source references exist. Package/image/workload/RBAC correlation is next.' },
   { n: '04', title: 'CPU-native semantic inference', status: 'in-progress', detail: 'Hardware inspection, digest-verified model download, ephemeral loopback llama.cpp lifecycle, strict schemas, caching, and hypothesis storage exist. Richer model lifecycle commands and accuracy validation remain.' },
@@ -14,7 +14,7 @@ const phases = [
 <BaseLayout title="Roadmap — Caphe" description="The source-derived Caphe roadmap, clearly separating available foundations, active work, and planned architecture.">
   <article class="roadmap"><header><span>Source-derived status / no percentages</span><h1>Build the deterministic core. Earn the intelligent layers.</h1><p>The roadmap tracks verifiable implementation boundaries. “In progress” means some foundation exists in source; it does not imply production readiness.</p><div class="legend"><b class="available">Available foundation</b><b class="in-progress">In progress</b><b class="planned">Planned</b></div></header>
     <div class="timeline">{phases.map((phase) => <section class={phase.status}><div class="rail"><span>{phase.n}</span></div><div class="card"><div class="status">{phase.status === 'available' ? <Check/> : phase.status === 'in-progress' ? <LoaderCircle/> : <CalendarClock/>}{phase.status.replace('-', ' ')}</div><h2>{phase.title}</h2><p>{phase.detail}</p></div></section>)}</div>
-    <aside><strong>Near-term engineering queue</strong><p>Broader resume eligibility and typed task bindings, live cloud worker validation, richer graph correlation, verification transitions, cache and model lifecycle commands, benchmark expansion, OS sandbox controls, import/export, and pinned real-scanner CI for the newer adapters.</p></aside>
+    <aside><strong>Near-term engineering queue</strong><p>Broader resume eligibility and typed task bindings, live cloud worker validation, richer graph correlation, verification transitions, additional model-review source connectors and hosted AI commentary, cache and model lifecycle commands, benchmark expansion, OS sandbox controls, import/export, and pinned real-scanner CI for the newer adapters.</p></aside>
   </article>
 </BaseLayout>
 <style>

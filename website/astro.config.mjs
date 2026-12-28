@@ -45,7 +45,8 @@ export default defineConfig({
             { label: 'Workflows', slug: 'docs/workflows' },
             { label: 'Evidence graph', slug: 'docs/evidence-graph' },
             { label: 'CPU inference', slug: 'docs/cpu-inference' },
-            { label: 'Security model', slug: 'docs/security' }
+            { label: 'Security model', slug: 'docs/security' },
+            { label: 'AI model review', slug: 'docs/model-review' }
           ]
         },
         {

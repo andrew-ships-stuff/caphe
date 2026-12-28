@@ -1,0 +1,36 @@
+{
+  "schema_version": "caphe.dev/model-review/input/v1",
+  "as_of": "2026-12-27T00:00:00Z",
+  "model": {
+    "provider": "Example Provider",
+    "name": "Example Model",
+    "version": "example-1",
+    "deployment": "hosted-api",
+    "api_model_id": "example-model-1"
+  },
+  "use": {
+    "purpose": "Draft internal documentation",
+    "data_class": "internal",
+    "tool_access": false,
+    "retrieval": true,
+    "untrusted_input": true,
+    "fine_tuned": false,
+    "human_oversight": true
+  },
+  "policy": {
+    "id": "example-company-model-policy",
+    "version": "1",
+    "max_evidence_age_days": 365
+  },
+  "evidence": [
+    {"id": "identity-1", "category": "model-identity", "status": "not_checked"},
+    {"id": "provenance-1", "category": "provenance", "status": "not_checked"},
+    {"id": "license-1", "category": "license", "status": "not_checked"},
+    {"id": "data-1", "category": "data-handling", "status": "not_checked"},
+    {"id": "safety-1", "category": "safety-evaluation", "status": "not_checked"},
+    {"id": "adversarial-1", "category": "adversarial-testing", "status": "not_checked"},
+    {"id": "public-1", "category": "public-review", "status": "not_checked"},
+    {"id": "changes-1", "category": "change-control", "status": "not_checked"},
+    {"id": "controls-1", "category": "deployment-controls", "status": "not_checked"}
+  ]
+}

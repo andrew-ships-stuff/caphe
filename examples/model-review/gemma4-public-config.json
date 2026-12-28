@@ -1,0 +1,25 @@
+{
+  "schema_version": "caphe.dev/model-review/collect/v1",
+  "use": {
+    "purpose": "Public-source diligence for a proposed internal model",
+    "data_class": "public",
+    "tool_access": false,
+    "retrieval": false,
+    "untrusted_input": false,
+    "fine_tuned": false,
+    "human_oversight": true
+  },
+  "policy": {
+    "id": "example-company-model-policy",
+    "version": "1",
+    "max_evidence_age_days": 365,
+    "requirements": [
+      {"id": "us-publisher-parent", "category": "publisher-parent-jurisdiction", "expected_value": "US"},
+      {"id": "us-model-developer", "category": "model-developer-jurisdiction", "expected_value": "US"},
+      {"id": "developer-tools", "category": "developer-tools-authorization", "expected_value": "allowed"},
+      {"id": "customer-data", "category": "customer-data-authorization", "expected_value": "allowed"},
+      {"id": "employee-data", "category": "employee-data-authorization", "expected_value": "allowed"},
+      {"id": "federal-data", "category": "federal-data-authorization", "expected_value": "allowed", "decision": "deny"}
+    ]
+  }
+}

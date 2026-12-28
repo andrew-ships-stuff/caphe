@@ -57,6 +57,12 @@ caphe setup [--tools LIST] [--ai=false] [--install]
 
 The tool commands include Opengrep, Syft, Grype, Gitleaks, Poutine, Zizmor, OPA, OSV-Scanner, Checkov, and Kubescape. Detection does not install a tool or silently replace a missing executable. `caphe setup --tools zizmor --install --non-interactive --ai=false` selects the optional offline GitHub Actions scanner and installs its pinned binary where available.
 
+## AI model review
+
+`caphe model init --output review.json` creates a JSON checklist; `caphe model review --input review.json --output report.json` produces deterministic checks, scoped requirement answers, and threat prompts. `caphe model collect --collection owner/name --config policy-and-use.json --output-dir NEW_DIRECTORY` fetches public Hugging Face collection metadata and pinned model-card excerpts and writes per-model reports plus JSON and Markdown summaries. `caphe model hypothesize --input REQUEST --endpoint http://PRIVATE_IP:PORT/v1 --analysis-model ID --output HYPOTHESES.json` sends a bounded public review packet to an explicitly selected private AI service; its output remains an unverified hypothesis. The commands do not run the candidate model or approve a deployment. See the [AI model security review guide](../model-review/) for the Gemma 4 example and input contract.
+
+`caphe model hypothesize-collection --input-dir COLLECTION_OUTPUT --output-dir NEW_DIRECTORY --endpoint http://PRIVATE_IP:PORT/v1 --analysis-model ID` runs that optional step sequentially over the collection with a model-call and time budget. Its summary marks each model `generated` or `skipped`; deterministic reports are unaffected.
+
 Interactive output uses aligned sections and status marks: `✓` succeeded or available, `✗` failed or missing, `!` a finding that needs attention, and `○` skipped, optional, or inactive. `audit` narrates each real scanner and core task with completion status, finding counts, and duration. All audits enable bounded CPU inference by default unless disabled by setup preferences; pass `--ai=false` for scanner-only execution. Release binaries embed the native runtime. Concurrent reviews share one loaded model, and bundles report scanner coverage plus AI reviewed/unreviewed counts. Add `--json` to suppress the narrative and retain machine-readable stdout; it does not disable inference.
 
 ## Findings, graph, and reports

@@ -21,6 +21,7 @@ Audit integrity now includes package-instance finding identities, scanner-respon
 - JSON/SARIF/HTML/Markdown reports ([cli.md](cli.md#caphe-report-audit_bundle))
 - Typed evidence allowlists and exact source-location graph edges
 - CPU hardware inspection and recommendations ([inference.md](inference.md))
+- Scriptable, deterministic AI model review with a template, public Hugging Face collection intake, scoped requirement answers, and conditional threat prompts; optional private-service hypotheses remain separate ([model-review.md](model-review.md))
 - Digest-verified model download and ephemeral loopback `llama.cpp` lifecycle ([inference.md](inference.md))
 - Strict invariant validation; LLM output is always hypothesis-labeled ([compiled-ai.md](compiled-ai.md))
 - CLI end-to-end coverage; checksum-pinned macOS/Linux Bash and Windows PowerShell tool provisioning, subject to upstream platform assets ([platform-support.md](platform-support.md))
@@ -41,6 +42,7 @@ Audit integrity now includes package-instance finding identities, scanner-respon
 - Verification strategies and state transitions
 - Inference response cache commands
 - Richer managed-model selection and lifecycle commands
+- Additional model-review source connectors and hosted/local-CLI AI commentary adapters
 - Positive/negative authorization demo
 - Benchmark harness ([benchmarking.md](benchmarking.md))
 - Remaining OS sandbox controls
