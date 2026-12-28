@@ -91,6 +91,29 @@ func (a *app) modelCollectCmd() *cobra.Command {
 		if err := writeReviewOutput(io.Discard, filepath.Join(tempDir, "summary.json"), append(summaryRaw, '\n'), true); err != nil {
 			return err
 		}
+		var markdown strings.Builder
+		fmt.Fprintf(&markdown, "# Public model review: %s\n\n", collection)
+		markdown.WriteString("These results answer named policy requirements from recorded evidence. They do not approve any model or deployment. `unknown` requires more evidence; `no` may reflect a company policy denial. See each request and report for sources, threat prompts, and limitations.\n\n")
+		markdown.WriteString("| Model | Review readiness |")
+		for _, requirement := range config.Policy.Requirements {
+			fmt.Fprintf(&markdown, " %s |", markdownCell(requirement.ID))
+		}
+		markdown.WriteString("\n| --- | --- |")
+		for range config.Policy.Requirements {
+			markdown.WriteString(" --- |")
+		}
+		markdown.WriteByte('\n')
+		for _, item := range summary.Models {
+			name := strings.TrimPrefix(item.ModelID, strings.SplitN(item.ModelID, "/", 2)[0]+"/")
+			fmt.Fprintf(&markdown, "| [%s](%s.report.json) | %s |", markdownCell(item.ModelID), name, item.Assessment)
+			for _, result := range item.Requirements {
+				fmt.Fprintf(&markdown, " %s |", markdownCell(result.Status))
+			}
+			markdown.WriteByte('\n')
+		}
+		if err := writeReviewOutput(io.Discard, filepath.Join(tempDir, "summary.md"), []byte(markdown.String()), true); err != nil {
+			return err
+		}
 		if err := os.Rename(tempDir, outputDir); err != nil {
 			return err
 		}
@@ -102,3 +125,5 @@ func (a *app) modelCollectCmd() *cobra.Command {
 	command.Flags().StringVar(&outputDir, "output-dir", "", "new directory for per-model requests, reports, and summary")
 	return command
 }
+
+func markdownCell(value string) string { return strings.ReplaceAll(value, "|", "\\|") }

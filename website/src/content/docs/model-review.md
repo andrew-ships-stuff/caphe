@@ -37,7 +37,7 @@ Create `reports/` first. Avoid placing credentials, private prompts, or raw sens
 
 ## Gemma 4 public-source example
 
-The [Gemma 4 collection](https://huggingface.co/collections/google/gemma-4) contains multiple repositories and variants. The example policy asks whether the **publisher's corporate parent** is incorporated in the US; that is a narrower question than where the model was developed or where a future hosted service would process data. It also asks separately about developer tools, customer data, employee data, and federal data. Replace the sample policy with your company's real requirements before using its answers.
+The [Gemma 4 collection](https://huggingface.co/collections/google/gemma-4) contains multiple repositories and variants. The example policy asks whether the **publisher's corporate parent** is incorporated in the US; that is a narrower question than where the model was developed or where a future hosted service would process data. It also asks separately about developer tools, customer data, employee data, and federal data. Replace the sample policy with your company's real requirements before using its answers. Collection output includes a readable `summary.md` beside machine-readable `summary.json`.
 
 ```bash
 caphe model collect \
