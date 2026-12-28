@@ -50,6 +50,8 @@ Missing optional scanners become explicit `skipped` tasks, never fabricated find
 
 ## Quick start
 
+To inspect AI prompts or model output without a repository scan, pipe text to `caphe text`. It emits redacted JSON indicators labeled `hypothesis`; `--checks secret,injection,pii` selects the checks to run. `caphe text --stream --framing jsonl` accepts one `{ "id": "...", "text": "..." }` record per line, while `--framing length` preserves multiline records. See [CLI text scanning](docs/cli.md#caphe-text) for workflow, syslog, and webhook options and [cluster text jobs](docs/cluster.md#text-jobs) for the asynchronous API.
+
 On macOS with Homebrew:
 
 ```bash

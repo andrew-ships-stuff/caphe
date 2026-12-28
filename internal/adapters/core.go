@@ -43,6 +43,7 @@ func (c *Core) Execute(_ context.Context, request Request) (Result, error) {
 
 func DefaultRegistry() *Registry {
 	return NewRegistry(
+		&Text{},
 		NewScanner("scanner.opengrep", "opengrep"), NewScanner("scanner.syft", "syft"), NewScanner("scanner.grype", "grype"), NewScanner("scanner.gitleaks", "gitleaks"), NewScanner("scanner.poutine", "poutine"),
 		NewScanner("scanner.opa", "opa"), NewScanner("scanner.osv", "osv-scanner"), NewScanner("scanner.checkov", "checkov"), NewScanner("scanner.kubescape", "kubescape"), NewScanner("scanner.zizmor", "zizmor"),
 		NewCore("core.normalize"), NewCore("core.correlate"), NewCore("core.verify"),

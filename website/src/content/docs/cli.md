@@ -15,6 +15,8 @@ This reference reflects the source command tree in the current `0.1.0-dev` snaps
 
 ## Scan a repository
 
+For bounded AI prompt, input, or output checks, pipe UTF-8 text to `caphe text`. It returns redacted JSON with possible secret, instruction-override, and basic PII indicators labeled `hypothesis`. `--checks` selects any subset of `secret,injection,pii`. `--stream --framing jsonl` reads one `{ "id": "...", "text": "..." }` object per line; `--stream --framing length` reads four-byte big-endian lengths followed by raw text. `--syslog HOST:PORT` and `--webhook HTTPS_URL` deliver redacted alerts for records with findings. `--workflow caphe:text-fast` and `--workflow caphe:text-deep` run compiled workflows per record, with optional external scanner work in the deep profile.
+
 ```text
 caphe setup
 caphe doctor

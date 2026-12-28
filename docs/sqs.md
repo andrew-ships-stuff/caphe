@@ -6,6 +6,8 @@ The message contains only schema version, job ID, tenant, and an immutable refer
 
 The API requires `Idempotency-Key` for SQS submissions. It saves the job before publishing. If publication fails, the API returns `503`; retry the identical request with the same key to republish the existing job. `caphe cluster sqs enqueue --job-id JOB --queue-url URL` republishes one durable job for operator recovery. Duplicate references are safe after a terminal job is stored. A malformed or mismatched reference remains unacknowledged so the queue's redrive policy can move it to a dead-letter queue.
 
+`POST /v1/text-jobs` also requires an idempotency key in SQS mode. Its source ZIP is verified against the persisted digest while queued or running, then removed after terminal completion. Duplicate terminal SQS messages continue to verify against that digest.
+
 The worker polls with at most 32 concurrent jobs, extends message visibility during processing, and deletes a message only after durable success or failure. Set queue visibility above the longest admitted job plus the lease timeout, configure a dead-letter queue, and monitor message age and redrive counts. Set `--max-job-timeout` to match the API server's `--max-timeout`. Both processes need the same EFS-backed store; this integration does not copy source archives through SQS.
 
 The ECS worker command is:

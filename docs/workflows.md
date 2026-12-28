@@ -51,6 +51,8 @@ Workflows resolve as a file path or `caphe:<name>` against the embedded bundle i
 | Reference | Metadata | Tasks |
 | --- | --- | --- |
 | `caphe:default` | `baseline-appsec` 1.0.0 | `sast` (Opengrep, embedded `caphe:rules-core` pack), `sbom` (Syft, CycloneDX JSON), `dependencies` (Grype — `needs: [sbom]`, consuming `${tasks.sbom.outputs.sbom}`), `secrets` (Gitleaks), `git-workflows` (Poutine) — all `optional` — then `core.normalize` and `core.correlate`. Defaults: 300s task timeout, no retries. Missing scanners degrade to `skipped` tasks and the audit reports `incomplete` coverage. |
+| `caphe:text-fast` | `text-fast` 1.0.0 | Built-in `scanner.text` with secret, injection, and PII indicators, then normalize. |
+| `caphe:text-deep` | `text-deep` 1.0.0 | Built-in text checks plus optional Gitleaks, then normalize. Missing Gitleaks degrades to skipped coverage. |
 | `caphe:demo-local` | `local-demo` 1.0.0 | required `sast` (Opengrep) + `sbom` (Syft), then normalize/correlate. Its Opengrep rule is stored with the target, so the demo fetches no ruleset. |
 | `caphe:git-security` | `git-workflow-security` 1.0.0 | required `git-workflows` (Poutine), then normalize/correlate. Used by the GitHub CI template in [github-ci.md](github-ci.md). |
 

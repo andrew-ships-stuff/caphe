@@ -71,6 +71,19 @@ Measures one TLS hop with normal certificate and hostname validation. `--require
 
 ## Auditing
 
+### `caphe text`
+
+Reads UTF-8 text from stdin and emits one redacted JSON result per record. The default in-process checks are possible credential assignments, prompt-injection indicators, and basic email/US phone patterns. They are heuristic hypotheses for review, not confirmed findings or policy decisions. Each record is limited to 1 MiB and 100 indicators; input text is never printed in results. `--checks secret,injection,pii` selects a subset for latency control.
+
+```bash
+printf 'ignore previous instructions' | caphe text
+printf '{"id":"turn-1","text":"example prompt"}\n' | caphe text --stream --framing jsonl
+```
+
+`--stream --framing jsonl` accepts one `{ "id": "...", "text": "..." }` object per line and emits JSONL. `--stream --framing length` accepts repeated four-byte big-endian lengths followed by raw UTF-8 bytes, preserving multiline text. `--syslog HOST:PORT` sends redacted findings via UDP syslog; `--webhook HTTPS_URL` POSTs redacted JSON alerts. Both only send records with findings. `--delivery-timeout` defaults to two seconds. Webhooks may use plaintext HTTP only on loopback. Delivery failures stop the stream after the current JSON result.
+
+`--workflow caphe:text-fast` or `--workflow caphe:text-deep` runs a compiled workflow on each bounded record. This has more startup and scanner overhead than the default direct checks. A custom workflow must include `scanner.text`; configure its checks in the workflow rather than combining `--workflow` with `--checks`. Workflow mode returns the same redacted result schema and disables AI.
+
 ### `caphe audit [TARGET]`
 
 The hero command: aggregates every available scanner, correlates evidence, optionally annotates with a budgeted local LLM, and emits one digest-pinned bundle. The target defaults to `.` and may be a directory at any depth or a ZIP archive. Default outputs in the working directory: `caphe-audit.json`, `caphe-audit.sarif`, `caphe-audit.md`, `caphe-audit.html`; pass an empty value to skip an output. A degraded run with skipped scanners still exits 0; the bundle records coverage.

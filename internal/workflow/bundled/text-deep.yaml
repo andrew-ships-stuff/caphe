@@ -1,0 +1,26 @@
+apiVersion: caphe.dev/v1alpha1
+kind: SecurityWorkflow
+metadata:
+  name: text-deep
+  version: "1.0.0"
+spec:
+  target: {type: repository}
+  policies:
+    network: disabled
+    executeGeneratedCode: false
+    allowActiveTesting: false
+  defaults:
+    timeoutSeconds: 30
+    retries: 0
+  tasks:
+    - id: text
+      uses: scanner.text
+      with:
+        checks: secret,injection,pii
+    - id: gitleaks
+      uses: scanner.gitleaks
+      optional: true
+    - id: normalize
+      uses: core.normalize
+      needs: [text, gitleaks]
+      optionalNeeds: [gitleaks]

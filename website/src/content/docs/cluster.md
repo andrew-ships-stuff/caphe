@@ -3,7 +3,9 @@ title: Cluster execution
 description: Run immutable Caphe audit jobs through an authenticated API and offline worker pool.
 ---
 
-`caphe cluster` exposes the normal compiled workflow and digest-verified audit bundle through a control plane and scalable workers. A job accepts exactly one immutable source: an uploaded ZIP archive or an HTTPS Git repository plus a full commit SHA.
+`caphe cluster` exposes the normal compiled workflow and digest-verified audit bundle through a control plane and scalable workers. A job accepts exactly one immutable source: an uploaded ZIP archive, an HTTPS Git repository plus a full commit SHA, or bounded text through the dedicated text endpoint.
+
+Register `caphe:text-fast` or `caphe:text-deep` for text jobs. An authenticated `POST /v1/text-jobs` accepts `{"workflowDigest":"sha256:...","text":"..."}` and returns a job ID. Poll `GET /v1/jobs/{id}` and fetch the redacted result at `GET /v1/jobs/{id}/bundle`. Input is limited to 1 MiB of UTF-8. Raw text is removed after terminal completion; external shared-filesystem snapshots may retain earlier bytes. Text jobs skip AI review and use only server-registered workflows that include `scanner.text`.
 
 For a service with one registered workflow, the common client path is:
 

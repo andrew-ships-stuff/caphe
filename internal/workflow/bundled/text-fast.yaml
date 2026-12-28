@@ -1,0 +1,22 @@
+apiVersion: caphe.dev/v1alpha1
+kind: SecurityWorkflow
+metadata:
+  name: text-fast
+  version: "1.0.0"
+spec:
+  target: {type: repository}
+  policies:
+    network: disabled
+    executeGeneratedCode: false
+    allowActiveTesting: false
+  defaults:
+    timeoutSeconds: 10
+    retries: 0
+  tasks:
+    - id: text
+      uses: scanner.text
+      with:
+        checks: secret,injection,pii
+    - id: normalize
+      uses: core.normalize
+      needs: [text]

@@ -4,6 +4,8 @@ An adapter owns discovery, configuration validation, argument construction, proc
 
 Implemented:
 
+- Built-in text: `scanner.text` reads only `input.txt` from a bounded text snapshot and emits redacted secret, prompt-injection, and PII indicators. Its `checks` allowlist selects a subset; no external binary or network is needed.
+
 - Opengrep: `scan --json --config RULESET .`; preserves the complete result object.
 - Syft: `scan . -o cyclonedx-json|syft-json`; preserves the raw SBOM artifact and package count metadata.
 - Grype: scans a dependency SBOM artifact where supplied and parses vulnerability matches without discarding the original match object.
