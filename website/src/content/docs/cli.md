@@ -55,6 +55,10 @@ caphe setup [--tools LIST] [--ai=false] [--install]
 
 The tool commands include Opengrep, Syft, Grype, Gitleaks, Poutine, Zizmor, OPA, OSV-Scanner, Checkov, and Kubescape. Detection does not install a tool or silently replace a missing executable. `caphe setup --tools zizmor --install --non-interactive --ai=false` selects the optional offline GitHub Actions scanner and installs its pinned binary where available.
 
+## AI model review
+
+`caphe model init --output review.json` creates a JSON evidence checklist; `caphe model review --input review.json --output report.json` produces deterministic checks, next steps, and conditional threat prompts. Inputs may come from stdin with `--input -`; output may go to stdout with `--output -`. The command never fetches or verifies sources, runs tests, or approves a model. A valid report exits 0 regardless of assessment; invalid input exits 1. See the [AI model security review guide](../model-review/) for the review process and input contract.
+
 Interactive output uses aligned sections and status marks: `✓` succeeded or available, `✗` failed or missing, `!` a finding that needs attention, and `○` skipped, optional, or inactive. `audit` narrates each real scanner and core task with completion status, finding counts, and duration. All audits enable bounded CPU inference by default unless disabled by setup preferences; pass `--ai=false` for scanner-only execution. Release binaries embed the native runtime. Concurrent reviews share one loaded model, and bundles report scanner coverage plus AI reviewed/unreviewed counts. Add `--json` to suppress the narrative and retain machine-readable stdout; it does not disable inference.
 
 ## Findings, graph, and reports

@@ -57,6 +57,10 @@ Initializes local state and adds only missing repository security configuration.
 
 Prints the Caphe version, compiler version, Go runtime, OS, and architecture.
 
+### `caphe model init` and `caphe model review`
+
+`caphe model init --output review.json` writes a noninteractive JSON review template without overwriting an existing file. `caphe model review --input review.json --output report.json` validates supplied evidence and produces deterministic checks, next steps, and deployment-specific threat prompts. Both flags default to `-` for stdin/stdout where applicable; `init` only has `--output`. Input is limited to 2 MiB. A valid report exits 0 regardless of assessment; invalid input and I/O errors exit 1. Assessments are `eligible_for_human_review`, `incomplete`, `conflicting`, or `policy_blocked`; none is approval. See [AI model security review](model-review.md) for the workflow, evidence categories, schema, and limits.
+
 ### `caphe system tls-probe HOST:PORT`
 
 Measures one TLS hop with normal certificate and hostname validation. `--require-pq` requires an observed hybrid ML-KEM key exchange; `--classical-only` offers only X25519/P-256 to test fallback. `--server-name` sets SNI and the validated hostname, and `--ca-file` adds a trusted PEM CA. Run against each TLS terminator separately; this command does not probe an HTTP backend hidden behind a load balancer.

@@ -12,6 +12,7 @@
 - [Scanner adapters](adapters)
 - [Platform support](platform-support)
 - [Security model](security)
+- [AI model review](model-review)
 - [CPU inference](inference)
 - [Compiled AI boundary](compiled-ai)
 
