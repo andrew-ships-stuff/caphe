@@ -6,6 +6,8 @@ Workflows and repositories are untrusted. The compiler allowlists adapter IDs an
 
 LLM output is untrusted. The implemented invariant contract rejects unknown fields/types, non-hypothesis confidence, and verification strategies outside a fixed registry. Inference is not part of orchestration and cannot execute commands.
 
+Public model review has an explicit exception to the normal loopback-only audit inference path: `caphe model hypothesize` can send a bounded packet from a request marked public-only to a user-selected private or tailnet IP. It does not send the raw request file, forbids redirects, and rejects malformed or uncited AI output. The caller must keep secrets and nonpublic text out of evidence fields before opting in. Hypotheses are stored separately and cannot change deterministic policy answers. `caphe model collect` makes explicit public Hugging Face requests and records pinned revisions; fetched model cards remain untrusted publisher material.
+
 Important limitations:
 
 - Scanner subprocesses currently have ordinary user privileges. Timeouts and output bounds are not a filesystem, syscall, process, memory, or network sandbox.

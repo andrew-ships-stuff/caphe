@@ -42,6 +42,7 @@ type Model struct {
 	APIModelID           string `json:"api_model_id,omitempty"`
 	WeightsSHA256        string `json:"weights_sha256,omitempty"`
 	ProviderJurisdiction string `json:"provider_jurisdiction,omitempty"`
+	RepositoryID         string `json:"repository_id,omitempty"`
 }
 type Use struct {
 	Purpose        string `json:"purpose"`
@@ -53,11 +54,18 @@ type Use struct {
 	HumanOversight bool   `json:"human_oversight"`
 }
 type Policy struct {
-	ID                           string   `json:"id"`
-	Version                      string   `json:"version"`
-	RequiredEvidence             []string `json:"required_evidence,omitempty"`
-	AllowedProviderJurisdictions []string `json:"allowed_provider_jurisdictions,omitempty"`
-	MaxEvidenceAgeDays           int      `json:"max_evidence_age_days,omitempty"`
+	ID                           string        `json:"id"`
+	Version                      string        `json:"version"`
+	RequiredEvidence             []string      `json:"required_evidence,omitempty"`
+	AllowedProviderJurisdictions []string      `json:"allowed_provider_jurisdictions,omitempty"`
+	MaxEvidenceAgeDays           int           `json:"max_evidence_age_days,omitempty"`
+	Requirements                 []Requirement `json:"requirements,omitempty"`
+}
+type Requirement struct {
+	ID            string `json:"id"`
+	Category      string `json:"category"`
+	ExpectedValue string `json:"expected_value"`
+	Decision      string `json:"decision,omitempty"`
 }
 type Evidence struct {
 	ID         string `json:"id"`
@@ -67,6 +75,7 @@ type Evidence struct {
 	ObservedAt string `json:"observed_at,omitempty"`
 	Note       string `json:"note,omitempty"`
 	Value      string `json:"value,omitempty"`
+	Excerpt    string `json:"excerpt,omitempty"`
 }
 type Check struct {
 	Category    string   `json:"category"`
@@ -81,14 +90,28 @@ type Threat struct {
 	EvidenceStatus   string `json:"evidence_status"`
 }
 type Report struct {
-	SchemaVersion string   `json:"schema_version"`
-	InputSHA256   string   `json:"input_sha256"`
-	PolicyID      string   `json:"policy_id"`
-	PolicyVersion string   `json:"policy_version"`
-	Assessment    string   `json:"assessment"`
-	Checks        []Check  `json:"checks"`
-	Threats       []Threat `json:"threats"`
-	NextSteps     []string `json:"next_steps"`
+	SchemaVersion string              `json:"schema_version"`
+	InputSHA256   string              `json:"input_sha256"`
+	ModelID       string              `json:"model_id"`
+	ModelVersion  string              `json:"model_version"`
+	Deployment    string              `json:"deployment"`
+	PolicyID      string              `json:"policy_id"`
+	PolicyVersion string              `json:"policy_version"`
+	Assessment    string              `json:"assessment"`
+	Checks        []Check             `json:"checks"`
+	Threats       []Threat            `json:"threats"`
+	NextSteps     []string            `json:"next_steps"`
+	Requirements  []RequirementResult `json:"requirements"`
+}
+type RequirementResult struct {
+	ID            string   `json:"id"`
+	Category      string   `json:"category"`
+	ExpectedValue string   `json:"expected_value"`
+	ObservedValue string   `json:"observed_value,omitempty"`
+	Status        string   `json:"status"`
+	Basis         string   `json:"basis"`
+	EvidenceIDs   []string `json:"evidence_ids"`
+	Sources       []string `json:"sources"`
 }
 
 func ReviewJSON(reader io.Reader) (Report, error) {
@@ -184,14 +207,25 @@ func validate(r Request) error {
 			return err
 		}
 	}
-	if !oneOf(r.Model.Deployment, "hosted-api", "self-hosted") {
-		return fmt.Errorf("model.deployment must be hosted-api or self-hosted")
+	if !oneOf(r.Model.Deployment, "hosted-api", "self-hosted", "public-source-review") {
+		return fmt.Errorf("model.deployment must be hosted-api, self-hosted, or public-source-review")
 	}
 	if r.Model.Deployment == "hosted-api" && (r.Model.APIModelID == "" || r.Model.WeightsSHA256 != "") {
 		return fmt.Errorf("hosted-api requires api_model_id and no weights_sha256")
 	}
 	if r.Model.Deployment == "self-hosted" && (len(r.Model.WeightsSHA256) != 71 || !strings.HasPrefix(r.Model.WeightsSHA256, "sha256:") || r.Model.APIModelID != "") {
 		return fmt.Errorf("self-hosted requires weights_sha256 and no api_model_id")
+	}
+	if r.Model.Deployment == "public-source-review" {
+		if r.Model.APIModelID != "" || r.Model.WeightsSHA256 != "" || r.Model.RepositoryID == "" || len(r.Model.Version) != 40 {
+			return fmt.Errorf("public-source-review requires repository_id and a 40-character revision, without API or weight identity")
+		}
+		if _, err := hex.DecodeString(r.Model.Version); err != nil {
+			return fmt.Errorf("invalid model revision: %w", err)
+		}
+	}
+	if err := bounded("model.repository_id", r.Model.RepositoryID, 0, 256); err != nil {
+		return err
 	}
 	if r.Model.WeightsSHA256 != "" {
 		if _, err := hex.DecodeString(strings.TrimPrefix(r.Model.WeightsSHA256, "sha256:")); err != nil {
@@ -210,7 +244,7 @@ func validate(r Request) error {
 	if r.Policy.MaxEvidenceAgeDays < 0 || r.Policy.MaxEvidenceAgeDays > 3650 {
 		return fmt.Errorf("policy.max_evidence_age_days must be 0..3650")
 	}
-	if len(r.Evidence) > 500 || len(r.Policy.RequiredEvidence) > 100 || len(r.Policy.AllowedProviderJurisdictions) > 100 {
+	if len(r.Evidence) > 500 || len(r.Policy.RequiredEvidence) > 100 || len(r.Policy.AllowedProviderJurisdictions) > 100 || len(r.Policy.Requirements) > 100 {
 		return fmt.Errorf("too many evidence or policy entries")
 	}
 	seen := map[string]bool{}
@@ -232,6 +266,25 @@ func validate(r Request) error {
 			return fmt.Errorf("duplicate allowed jurisdiction %q", jurisdiction)
 		}
 		seen[jurisdiction] = true
+	}
+	seen = map[string]bool{}
+	for _, requirement := range r.Policy.Requirements {
+		if err := bounded("requirement.id", requirement.ID, 1, 80); err != nil {
+			return err
+		}
+		if seen[requirement.ID] {
+			return fmt.Errorf("duplicate requirement %q", requirement.ID)
+		}
+		seen[requirement.ID] = true
+		if err := bounded("requirement.category", requirement.Category, 1, 80); err != nil {
+			return err
+		}
+		if err := bounded("requirement.expected_value", requirement.ExpectedValue, 1, 256); err != nil {
+			return err
+		}
+		if requirement.Decision != "" && !oneOf(requirement.Decision, "check", "deny") {
+			return fmt.Errorf("requirement %q decision must be check or deny", requirement.ID)
+		}
 	}
 	seen = map[string]bool{}
 	for _, e := range r.Evidence {
@@ -256,6 +309,9 @@ func validate(r Request) error {
 		}
 		if err := bounded("evidence.value", e.Value, 0, 256); err != nil {
 			return err
+		}
+		if len(e.Excerpt) > 3000 || strings.ContainsRune(e.Excerpt, '\x00') {
+			return fmt.Errorf("evidence %q excerpt exceeds limit", e.ID)
 		}
 		if e.Status == "verified" && (e.Source == "" || e.ObservedAt == "") {
 			return fmt.Errorf("evidence %q: verified requires source and observed_at", e.ID)
@@ -303,13 +359,25 @@ func oneOf(value string, options ...string) bool {
 
 func Evaluate(r Request, raw []byte) Report {
 	digest := sha256.Sum256(raw)
-	report := Report{SchemaVersion: ResultSchemaVersion, InputSHA256: "sha256:" + hex.EncodeToString(digest[:]), PolicyID: r.Policy.ID, PolicyVersion: r.Policy.Version, Checks: []Check{}, Threats: []Threat{}, NextSteps: []string{}}
+	modelID := r.Model.RepositoryID
+	if modelID == "" {
+		modelID = r.Model.APIModelID
+	}
+	if modelID == "" {
+		modelID = r.Model.Name
+	}
+	report := Report{SchemaVersion: ResultSchemaVersion, InputSHA256: "sha256:" + hex.EncodeToString(digest[:]), ModelID: modelID, ModelVersion: r.Model.Version, Deployment: r.Model.Deployment, PolicyID: r.Policy.ID, PolicyVersion: r.Policy.Version, Checks: []Check{}, Threats: []Threat{}, NextSteps: []string{}, Requirements: []RequirementResult{}}
 	required := map[string]bool{}
 	for _, c := range baseline {
 		required[c] = true
 	}
 	for _, c := range r.Policy.RequiredEvidence {
 		required[c] = true
+	}
+	for _, requirement := range r.Policy.Requirements {
+		if requirement.Decision != "deny" {
+			required[requirement.Category] = true
+		}
 	}
 	if len(r.Policy.AllowedProviderJurisdictions) > 0 {
 		required["provider-jurisdiction"] = true
@@ -380,6 +448,64 @@ func Evaluate(r Request, raw []byte) Report {
 			assessment = "policy_blocked"
 			report.NextSteps = append(report.NextSteps, "Provider jurisdiction is outside the policy allowlist; human policy review required")
 		}
+	}
+	for _, requirement := range r.Policy.Requirements {
+		result := RequirementResult{ID: requirement.ID, Category: requirement.Category, ExpectedValue: requirement.ExpectedValue, Status: "unknown", Basis: "missing_evidence", EvidenceIDs: []string{}, Sources: []string{}}
+		if requirement.Decision == "deny" {
+			result.Status = "no"
+			result.Basis = "policy_deny"
+			report.Requirements = append(report.Requirements, result)
+			continue
+		}
+		values := map[string]bool{}
+		for _, evidence := range r.Evidence {
+			if evidence.Category != requirement.Category {
+				continue
+			}
+			if evidence.Status == "conflicting" {
+				result.Status = "conflicting"
+				result.Basis = "conflicting_evidence"
+			}
+			if evidence.Status != "verified" {
+				continue
+			}
+			observed, _ := timestamp(evidence.ObservedAt)
+			if r.Policy.MaxEvidenceAgeDays > 0 && asOf.Sub(observed) > time.Duration(r.Policy.MaxEvidenceAgeDays)*24*time.Hour {
+				continue
+			}
+			if evidence.Value == "" {
+				continue
+			}
+			values[evidence.Value] = true
+			result.EvidenceIDs = append(result.EvidenceIDs, evidence.ID)
+			result.Sources = append(result.Sources, evidence.Source)
+		}
+		sort.Strings(result.EvidenceIDs)
+		sort.Strings(result.Sources)
+		if len(values) > 1 {
+			result.Status = "conflicting"
+			result.Basis = "conflicting_evidence"
+		} else if len(values) == 1 && result.Status != "conflicting" {
+			for value := range values {
+				result.ObservedValue = value
+			}
+			result.Basis = "verified_evidence"
+			if result.ObservedValue == requirement.ExpectedValue {
+				result.Status = "yes"
+			} else {
+				result.Status = "no"
+			}
+		}
+		if result.Status != "yes" {
+			report.NextSteps = append(report.NextSteps, "Review requirement "+requirement.ID+" ("+result.Status+")")
+		}
+		if result.Status == "conflicting" && assessment != "policy_blocked" {
+			assessment = "conflicting"
+		}
+		if result.Status == "unknown" && assessment == "eligible_for_human_review" {
+			assessment = "incomplete"
+		}
+		report.Requirements = append(report.Requirements, result)
 	}
 	report.Assessment = assessment
 	add := func(id, scenario, action, category string) {

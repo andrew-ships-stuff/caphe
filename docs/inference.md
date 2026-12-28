@@ -22,6 +22,9 @@ Every model surface ships a fixed system prompt plus JSON schema pair with a str
 | Repository synthesis | `synthesize-repo-posture/v1` | `caphe.dev/inference/repo-synthesis/v1` |
 | Dedup suggestions | `suggest-dedup-merges/v1` | `caphe.dev/inference/dedup-suggestions/v1` |
 | Security invariant (`caphe ai analyze`) | `infer-security-invariant/v1` | `caphe.dev/inference/invariant/v1` |
+| Public model threat hypotheses (`caphe model hypothesize`) | `public-model-threats/v1` | `caphe.dev/inference/model-threat-hypotheses/v1` |
+
+`caphe model hypothesize` is a separate, explicit public-source review path. It accepts only requests marked `public-source-review` with `use.data_class: public`, sends bounded card excerpts and evidence IDs to a selected loopback/private/tailnet IP running an OpenAI-compatible service, and validates the returned JSON as `hypothesis`. It cannot modify the deterministic requirement matrix or approval. The regular audit provider retains its loopback-only endpoint restriction.
 
 Validated responses are cached under a key derived from the model digest, prompt/schema versions, canonical context hash, and configuration hash.
 

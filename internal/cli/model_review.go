@@ -13,7 +13,7 @@ import (
 
 func (a *app) modelCmd() *cobra.Command {
 	command := &cobra.Command{Use: "model", Short: "Assess an AI model candidate"}
-	command.AddCommand(a.modelInitCmd(), a.modelReviewCmd())
+	command.AddCommand(a.modelInitCmd(), a.modelReviewCmd(), a.modelCollectCmd(), a.modelHypothesizeCmd(), a.modelHypothesizeCollectionCmd())
 	return command
 }
 

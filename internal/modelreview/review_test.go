@@ -72,6 +72,24 @@ func TestReviewJurisdictionEvidenceAndFreshness(t *testing.T) {
 	}
 }
 
+func TestRequirementAnswersStayScopedToTheirEvidence(t *testing.T) {
+	r := fixture()
+	r.Policy.Requirements = []Requirement{{ID: "customer-data", Category: "customer-data-authorization", ExpectedValue: "allowed"}}
+	r.Evidence = append(r.Evidence, Evidence{ID: "customer-1", Category: "customer-data-authorization", Status: "verified", Value: "denied", Source: "https://example.test/policy", ObservedAt: "2026-12-01T00:00:00Z"})
+	report, err := ReviewJSON(strings.NewReader(string(encode(t, r))))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := report.Requirements[0]; got.Status != "no" || got.Basis != "verified_evidence" || len(got.Sources) != 1 {
+		t.Fatalf("unexpected requirement %+v", got)
+	}
+	r.Evidence = append(r.Evidence, Evidence{ID: "customer-2", Category: "customer-data-authorization", Status: "verified", Value: "allowed", Source: "https://example.test/other", ObservedAt: "2026-12-01T00:00:00Z"})
+	report, err = ReviewJSON(strings.NewReader(string(encode(t, r))))
+	if err != nil || report.Requirements[0].Status != "conflicting" || report.Assessment != "conflicting" {
+		t.Fatalf("conflicting evidence: %+v %v", report.Requirements, err)
+	}
+}
+
 func TestReviewRejectsInvalidInputs(t *testing.T) {
 	r := fixture()
 	for _, raw := range []string{`{"schema_version":"x","schema_version":"x"}`, `{} {}`, `{"unknown":1}`, strings.Repeat(" ", MaxInputBytes+1)} {
