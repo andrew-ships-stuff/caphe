@@ -17,6 +17,7 @@ Audit integrity now includes package-instance finding identities, scanner-respon
 - Tenant-scoped idempotency keys and retry repair for cluster submissions; opt-in SQS workers, SQS-triggered Lambda, ECS SQS templates, and fixed-target Temporal workers ([sqs.md](sqs.md), [aws-lambda.md](aws-lambda.md), [temporal.md](temporal.md))
 - Docker Compose and Helm packaging with offline workers; Swarm, Compose, and Minikube stacks with integration tests ([deployments.md](deployments.md))
 - Opengrep/Syft/Grype/Gitleaks/Poutine/Zizmor/OPA/OSV-Scanner/Checkov/Kubescape adapters; Zizmor runs offline as an optional GitHub Actions scanner ([adapters.md](adapters.md))
+- Bounded stdin text checks and registered-workflow cluster text jobs with redacted hypothesis indicators ([cli.md](cli.md#caphe-text), [cluster.md](cluster.md#text-jobs))
 - JSON/SARIF/HTML/Markdown reports ([cli.md](cli.md#caphe-report-audit_bundle))
 - Typed evidence allowlists and exact source-location graph edges
 - CPU hardware inspection and recommendations ([inference.md](inference.md))

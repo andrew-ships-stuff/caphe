@@ -105,6 +105,7 @@ func (s *Store) CreateJob(tenant string, sub Submission, archive io.Reader, netw
 }
 
 func (s *Store) createJobWithID(id, tenant string, sub Submission, archive io.Reader, expectedDigest string, networkEnforced bool) (Job, error) {
+	var sourceDigest string
 	dir := s.JobDir(id)
 	if err := os.Mkdir(dir, 0o700); err != nil {
 		return Job{}, err
@@ -136,9 +137,10 @@ func (s *Store) createJobWithID(id, tenant string, sub Submission, archive io.Re
 		if expectedDigest != "" && hex.EncodeToString(h.Sum(nil)) != expectedDigest {
 			return Job{}, fmt.Errorf("source snapshot changed during submission")
 		}
+		sourceDigest = hex.EncodeToString(h.Sum(nil))
 		sub.Source.Archive = "source.zip"
 	}
-	job := Job{SchemaVersion: SchemaVersion, ID: id, Tenant: tenant, Submission: sub, Phase: PhaseQueued, CreatedAt: time.Now().UTC(), NetworkEnforced: networkEnforced}
+	job := Job{SchemaVersion: SchemaVersion, ID: id, Tenant: tenant, Submission: sub, Phase: PhaseQueued, CreatedAt: time.Now().UTC(), NetworkEnforced: networkEnforced, SourceDigest: sourceDigest}
 	if err := s.SaveJob(job); err != nil {
 		return Job{}, err
 	}
@@ -265,6 +267,11 @@ func (s *Store) Finish(lease Lease, update func(*Job)) error {
 	job.FinishedAt = &now
 	if err := s.SaveJob(job); err != nil {
 		return err
+	}
+	if job.Submission.Source.Kind == "text" && (job.Phase == PhaseSucceeded || job.Phase == PhaseFailed) {
+		if err := os.Remove(filepath.Join(s.JobDir(job.ID), "source.zip")); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return err
+		}
 	}
 	return os.Remove(lease.path)
 }
